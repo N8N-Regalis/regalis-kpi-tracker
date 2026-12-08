@@ -2918,8 +2918,8 @@ function leaveRow(){
 function vLiveStatus(){
   const bitrix=DATA.bitrix;
   const rows=[
-    {name:'Bitrix CRM deals',ok:bitrix.totalDeals!=null,detail:bitrix.totalDeals==null?'No data retrieved':`${bitrix.deals?.toLocaleString()||'—'} of ${bitrix.totalDeals.toLocaleString()} deals retrieved`},
-    {name:'Bitrix pipeline stages',ok:bitrix.stages!=null,detail:bitrix.stages==null?'No data retrieved':`${bitrix.stages} stages retrieved`},
+    {name:'Bitrix CRM deals',ok:bitrix.totalDeals!=null,detail:bitrix.totalDeals==null?(bitrix.restricted?'Company-wide data, shown to Ops only':'No data retrieved'):`${bitrix.deals?.toLocaleString()||'—'} of ${bitrix.totalDeals.toLocaleString()} deals retrieved`},
+    {name:'Bitrix pipeline stages',ok:bitrix.stages!=null,detail:bitrix.stages==null?(bitrix.restricted?'Company-wide data, shown to Ops only':'No data retrieved'):`${bitrix.stages} stages retrieved`},
     {name:'Bitrix contractors',ok:bitrix.employees!=null,detail:bitrix.employees==null?'No data retrieved':`${bitrix.employees} active contractors retrieved`},
     {name:'KPI scoring',ok:true,detail:'Official scores on every page except Pipeline Health and KPI Check'},
     {name:'Google Sheets',ok:DATA.sheets.connected,detail:DATA.sheets.connected?`Connected to ${liveEscape(DATA.sheets.file||'file')} (read-only)`:liveEscape(DATA.sheets.error||'Not connected')},
@@ -3285,7 +3285,8 @@ function sellerCallsCard(person){
 }
 /* which KPI sources could not be read, so a failure is never shown as plain "No Data" */
 const KPI_LABELS={signedLois:'Signed LOIs',taskKpis:'Task KPIs',dealsPresented:'Deals Presented',sellerCalls:'Seller Calls',dealQuality:'Deal Acceptance and Sourcing Quality',valuationOutput:'Valuation and Proposal output',teamHealth:'Team Sourcing Health',closing:'Closing Analysts',conversion:'LOI and Closing Conversion',teamLoiClosing:'Team LOI & Closing Health',onboarding:'Onboarding Calls',timeToFill:'Time to Fill',audits:'Audits'};
-function kpiFailures(){return Object.keys(KPI_LABELS).filter(k=>DATA[k]&&DATA[k].error&&!DATA[k].loading);}
+/* a refusal because the source is company-wide and for Ops only is expected for a Team Lead or Manager, so it is not a failure */
+function kpiFailures(){return Object.keys(KPI_LABELS).filter(k=>DATA[k]&&DATA[k].error&&!DATA[k].loading&&!/access level/i.test(DATA[k].error));}
 function staleServerBanner(){
   return SERVER_WINDOWS?'':`<div class="sec"><div class="note w">${ic('warn',17,2)}<div><b>The server that is running is an older copy.</b> It does not understand the quarter picker, so the numbers on screen follow whatever window it was started with, not the quarter shown at the top. Stop it (Ctrl+C in its window), start it again, then reload this page.</div></div></div>`;
 }
@@ -4270,6 +4271,13 @@ function renderTop(){
 }
 /* keep the "x minutes ago" honest without redrawing the page under the user */
 setInterval(()=>{if(!S.refreshing)renderTop();},30000);
+/* a Team Lead or Manager sees only the card for their own department (the sheet says "Deal Operations Team", the page says "Deal Ops Team"); Ops sees every card */
+function ownTeamCard(teamName){
+  const user=S.user;
+  if(!user||!user.title||user.title==='Ops'||!user.department)return true;
+  const clean=v=>String(v||'').trim().replace(/s+/g,' ').toLowerCase().replace(/^deal operations team$/,'deal ops team');
+  return String(user.department).split(',').map(clean).includes(clean(teamName));
+}
 async function syncBitrix(force){
   if(S.refreshing)return false;
   S.refreshing=true;renderTop();
@@ -4326,7 +4334,10 @@ async function syncBitrix(force){
     const fetchedUsers=usersResult.status==='fulfilled'?usersResult.value.users:[];
     const users=[...new Map(fetchedUsers.map(user=>[String(user.id),user])).values()];
     const errors=[];
+    /* the company-wide deal list is for Ops only; a refusal for a Team Lead or Manager is expected, not a broken connection */
+    const pipelineRestricted=pipelineResult.status==='rejected'&&/access level/i.test(pipelineResult.reason.message);
     for(const [label,result] of [['Connection',testResult],['Pipeline',pipelineResult],['Contractors',usersResult]]){
+      if(label==='Pipeline'&&pipelineRestricted)continue;
       if(result.status==='rejected')errors.push(`${label}: ${result.reason.message}`);
       else if(result.value.stale)errors.push(`${label}: showing cached data after a refresh error`);
     }
@@ -4347,7 +4358,7 @@ async function syncBitrix(force){
       }).filter(person=>person.team!==UNMAPPED_TEAM));   /* contractors with no official team are hidden */
       const teamCounts=new Map(OFFICIAL_TEAMS.map(team=>[team,0]));
       PEOPLE.forEach(person=>teamCounts.set(person.team,(teamCounts.get(person.team)||0)+1));
-      TEAMS.splice(0,TEAMS.length,...[...teamCounts].map(([name,size])=>({n:name,size,tip:'Role mapped from Bitrix WORK_POSITION'})));
+      TEAMS.splice(0,TEAMS.length,...[...teamCounts].map(([name,size])=>({n:name,size,tip:'Role mapped from Bitrix WORK_POSITION'})).filter(team=>ownTeamCard(team.n)));
       USERS.splice(0,USERS.length,...PEOPLE.map(person=>({n:person.n,r:person.role,a:'Read-only dashboard',bitrixId:person.bitrixId})));
     }
     if(pipeline?.complete){
@@ -4357,12 +4368,12 @@ async function syncBitrix(force){
     }
 
     const hasData=(pipeline?.complete)||usersResult.status==='fulfilled';
-    const connected=testResult.status==='fulfilled'&&pipeline?.complete&&usersResult.status==='fulfilled';
+    const connected=testResult.status==='fulfilled'&&(pipeline?.complete||pipelineRestricted)&&usersResult.status==='fulfilled';
     DATA.mode=hasData?'live':'unavailable';
     DATA.error=errors.join(' · ');
     DATA.generatedAt=hasData?new Date().toISOString():DATA.generatedAt;
     DATA.bitrix={connected,deals:pipeline?.fetchedDeals??null,totalDeals:pipeline?.totalDeals??null,
-      stages:pipeline?.complete?pipeline.stages.length:null,
+      stages:pipeline?.complete?pipeline.stages.length:null,restricted:pipelineRestricted,
       employees:usersResult.status==='fulfilled'?users.length:null,
       stale:!!(pipeline?.stale||(usersResult.status==='fulfilled'&&usersResult.value.stale)),error:DATA.error};
     SOURCES[0]={...SOURCES[0],ok:connected,last:hasData?fmtStamp(new Date()):'Not synced'};
@@ -4371,7 +4382,7 @@ async function syncBitrix(force){
     SOURCES[2]={...SOURCES[2],ok:DATA.notion.connected,last:DATA.notion.connected?fmtStamp(new Date()):'Not connected',
       note:DATA.notion.connected?'Auditing Reports, Process Improvements and Applicant Status (read-only).':'Not connected to this dashboard.'};
     if(hasData){S.lastRefresh=new Date();S.cached=false;}
-    if(connected)toast(`Bitrix connected — ${pipeline.fetchedDeals.toLocaleString()} deals, ${users.length} contractors`,'check');
+    if(connected)toast(pipeline?`Bitrix connected — ${pipeline.fetchedDeals.toLocaleString()} deals, ${users.length} contractors`:`Bitrix connected — ${users.length} people in your view`,'check');
     else toast(errors[0]||'Bitrix data is incomplete','warn');
     return connected;
   }catch(error){

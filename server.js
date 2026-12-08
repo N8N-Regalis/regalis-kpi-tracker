@@ -7,6 +7,7 @@ const bitrix = require('./integrations/bitrix');
 const config = require('./integrations/config');
 const auth = require('./integrations/auth');
 const googleAuth = require('./integrations/googleAuth');
+const scope = require('./integrations/scope');
 const notion = require('./integrations/notion');
 const sheets = require('./integrations/sheets');
 const { signedLois } = require('./integrations/signedLois');
@@ -86,19 +87,32 @@ app.post('/logout', (req, res) => {
   res.redirect('/login');
 });
 
-/* everything below needs a session */
-app.use((req, res, next) => {
+/* everything below needs a session. The person must still be on the Access list (so removing a row cuts them off within a minute),
+   and each /api reply is limited to the people in their scope (Ops sees all; see integrations/scope.js). */
+app.use(async (req, res, next) => {
   const user = auth.sessionUser(req);
-  if (user) {
-    req.role = user.role;
-    req.user = user;
-    return next();
+  const fail = () => (req.path.startsWith('/api') ? res.status(401).json({ error: 'Not signed in' }) : res.redirect('/login'));
+  if (!user || !user.email) return fail();
+  try {
+    const person = await googleAuth.findPerson(user.email);
+    if (!person) { auth.endSession(res); return fail(); }
+    req.user = { ...user, name: person.name || user.name, position: person.position, department: person.department, title: person.title };
+    req.role = person.title === 'Ops' ? 'admin' : 'viewer';
+    req.scope = await googleAuth.scopeFor(person);
+  } catch {
+    return req.path.startsWith('/api') ? res.status(503).json({ error: 'Access list unavailable, try again in a minute' }) : res.status(503).send('Access list unavailable, try again in a minute');
   }
-  if (req.path.startsWith('/api')) return res.status(401).json({ error: 'Not signed in' });
-  res.redirect('/login');
+  if (!req.path.startsWith('/api')) return next();
+  const rule = scope.rule(req.path.replace(/^\/api/, ''), req.scope);
+  if (rule.status) return res.status(rule.status).json({ error: 'Not available for your access level' });
+  if (rule.filter) {
+    const send = res.json.bind(res);
+    res.json = body => send(res.statusCode >= 400 ? body : rule.filter(body));
+  }
+  next();
 });
 
-app.get('/api/session', (req, res) => res.json({ role: req.role, name: req.user.name, email: req.user.email, position: req.user.position, title: req.user.title }));
+app.get('/api/session', (req, res) => res.json({ role: req.role, name: req.user.name, email: req.user.email, position: req.user.position, department: req.user.department, title: req.user.title }));
 
 /* a KPI request can ask for another counting window, for example one quarter: ?qfrom=2026-10-01&qto=2026-12-31 */
 app.use('/api/kpi', (req, res, next) => {

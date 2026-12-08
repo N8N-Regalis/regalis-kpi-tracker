@@ -46,31 +46,67 @@ function start(req, res) {
   res.redirect(`${AUTH_URL}?${params}`);
 }
 
-/* the Access list, re-read from the sheet at most once a minute */
+/* the Access list and the Teams tab, re-read from the sheet at most once a minute (a stale copy is kept if the sheet cannot be read) */
+const TEAMS_TAB = 'Teams';
 let cache = null;
-async function accessList() {
-  if (cache && cache.expires > Date.now()) return cache.rows;
-  const book = await sheets.getWorkbook(sheetId());
-  const rows = book.tabs[ACCESS_TAB] || [];
-  const header = (rows[0] || []).map(cell => String(cell || '').trim().toLowerCase());
-  const col = name => header.indexOf(name);
-  const at = { email: col('email'), name: col('name'), position: col('position'), role: col('role'), reports: col('reports to'), active: col('active') };
-  if (at.email < 0 || at.role < 0) throw new Error('Access list needs Email and Role columns');
-  const cell = (row, index) => (index < 0 ? '' : String(row[index] ?? '').trim());
-  const list = rows.slice(1).map(row => ({
-    email: cell(row, at.email).toLowerCase(), name: cell(row, at.name), position: cell(row, at.position),
-    title: ROLES[cell(row, at.role).toLowerCase()] || '', reportsTo: cell(row, at.reports).toLowerCase(),
-    active: /^(yes|y|true|1)$/i.test(cell(row, at.active))
-  })).filter(person => person.email);
-  cache = { rows: list, expires: Date.now() + CACHE_MS };
-  return list;
+async function directory() {
+  if (cache && cache.expires > Date.now()) return cache;
+  try {
+    const book = await sheets.getWorkbook(sheetId());
+    const table = name => {
+      const rows = book.tabs[name] || [];
+      const header = (rows[0] || []).map(cell => String(cell || '').trim().toLowerCase());
+      return { rows: rows.slice(1), at: key => header.indexOf(key) };
+    };
+    const text = (row, index) => (index < 0 ? '' : String(row[index] ?? '').trim());
+    const access = table(ACCESS_TAB);
+    const col = { email: access.at('email'), name: access.at('name'), position: access.at('position'), department: access.at('department'), role: access.at('role'), active: access.at('active'), bitrix: access.at('bitrix id') };
+    if (col.email < 0 || col.role < 0) throw new Error('Access list needs Email and Role columns');
+    const people = access.rows.map(row => ({
+      email: text(row, col.email).toLowerCase(), name: text(row, col.name), position: text(row, col.position), department: text(row, col.department),
+      title: ROLES[text(row, col.role).toLowerCase()] || '', bitrixId: text(row, col.bitrix).replace(/\D/g, ''),
+      active: /^(yes|y|true|1)$/i.test(text(row, col.active))
+    })).filter(person => person.email);
+    const teamTable = table(TEAMS_TAB);
+    const tc = { lead: teamTable.at('lead email'), member: teamTable.at('member bitrix id'), department: teamTable.at('department') };
+    const teams = tc.lead < 0 || tc.member < 0 ? [] : teamTable.rows
+      .map(row => ({ lead: text(row, tc.lead).toLowerCase(), member: text(row, tc.member).replace(/\D/g, ''), department: text(row, tc.department) })).filter(row => row.lead && row.member);
+    cache = { people, teams, expires: Date.now() + CACHE_MS };
+  } catch (error) {
+    if (!cache) throw error;
+    cache = { ...cache, expires: Date.now() + 15_000 };
+  }
+  return cache;
 }
+
+const accessList = async () => (await directory()).people;
 
 /* who is this email? null when they are not listed, are switched off, or have no valid role */
 async function findPerson(email) {
   const person = (await accessList()).find(item => item.email === String(email || '').toLowerCase());
   if (!person || !person.active || !person.title) return null;
   return person;
+}
+
+/* "Deal Team, Valuation" -> a set of lower-case names with single spaces; empty cells give an empty set */
+const departments = value => new Set(String(value || '').split(',').map(name => name.trim().replace(/s+/g, ' ').toLowerCase()).filter(Boolean));
+
+/* Which Bitrix users this person may see. Ops: everyone. A Manager: themselves, everyone in their department (the Access list and the Teams tab
+   are both checked), and anyone listed for them on the Teams tab. A TL: themselves and the members listed for them on the Teams tab, nothing more. */
+async function scopeFor(person) {
+  if (person.title === 'Ops') return { all: true, ids: new Set() };
+  const { people, teams } = await directory();
+  const ids = new Set(person.bitrixId ? [person.bitrixId] : []);
+  teams.filter(row => row.lead === person.email).forEach(row => ids.add(row.member));
+  if (person.title === 'Manager') {
+    const mine = departments(person.department);
+    const inMine = value => [...departments(value)].some(name => mine.has(name));
+    if (mine.size) {
+      people.filter(item => item.active && item.bitrixId && inMine(item.department)).forEach(item => ids.add(item.bitrixId));
+      teams.filter(row => inMine(row.department)).forEach(row => ids.add(row.member));
+    }
+  }
+  return { all: false, ids };
 }
 
 async function exchange(code, req) {
@@ -110,4 +146,4 @@ async function finish(req, res) {
   }
 }
 
-module.exports = { configured, start, finish, findPerson, accessList };
+module.exports = { configured, start, finish, findPerson, accessList, directory, scopeFor };
