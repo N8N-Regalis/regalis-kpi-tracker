@@ -6,6 +6,7 @@ const path = require('path');
 const bitrix = require('./integrations/bitrix');
 const config = require('./integrations/config');
 const auth = require('./integrations/auth');
+const googleAuth = require('./integrations/googleAuth');
 const notion = require('./integrations/notion');
 const sheets = require('./integrations/sheets');
 const { signedLois } = require('./integrations/signedLois');
@@ -58,24 +59,25 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-/* ---- login: one password for contractors (viewer), one for the admin ---- */
+/* ---- login page (Google sign-in only) ---- */
 app.get('/login', (req, res) => {
   if (auth.sessionRole(req)) return res.redirect('/');
   res.set('Cache-Control', 'no-store');
   res.sendFile(path.join(PUBLIC_DIR, 'login.html'));
 });
 
-app.post('/login', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
-  if (!auth.configured()) return res.redirect('/login?error=setup');
-  if (!originAllowed(req)) return res.sendStatus(403);
-  if (auth.lockedOut(req.ip)) return res.redirect('/login?error=locked');
-  const role = auth.roleFor(String(req.body.password || ''));
-  if (!role) {
-    auth.recordFail(req.ip);
-    return res.redirect('/login?error=bad');
-  }
-  auth.clearFails(req.ip);
-  auth.startSession(req, res, role);
+/* ---- Google sign-in: the email must be on the Access list tab of the admin sheet ---- */
+app.get('/auth/google', (req, res) => {
+  if (!googleAuth.configured()) return res.redirect('/login?error=setup');
+  googleAuth.start(req, res);
+});
+
+app.get('/auth/google/callback', async (req, res) => {
+  if (!googleAuth.configured()) return res.redirect('/login?error=setup');
+  const result = await googleAuth.finish(req, res);
+  if (result.error) return res.redirect(`/login?error=${result.error}`);
+  const { person } = result;
+  auth.startSession(req, res, person.title === 'Ops' ? 'admin' : 'viewer', { email: person.email, name: person.name, position: person.position, title: person.title });
   res.redirect('/');
 });
 
@@ -86,16 +88,17 @@ app.post('/logout', (req, res) => {
 
 /* everything below needs a session */
 app.use((req, res, next) => {
-  const role = auth.sessionRole(req);
-  if (role) {
-    req.role = role;
+  const user = auth.sessionUser(req);
+  if (user) {
+    req.role = user.role;
+    req.user = user;
     return next();
   }
   if (req.path.startsWith('/api')) return res.status(401).json({ error: 'Not signed in' });
   res.redirect('/login');
 });
 
-app.get('/api/session', (req, res) => res.json({ role: req.role }));
+app.get('/api/session', (req, res) => res.json({ role: req.role, name: req.user.name, email: req.user.email, position: req.user.position, title: req.user.title }));
 
 /* a KPI request can ask for another counting window, for example one quarter: ?qfrom=2026-10-01&qto=2026-12-31 */
 app.use('/api/kpi', (req, res, next) => {

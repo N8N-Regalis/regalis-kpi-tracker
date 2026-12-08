@@ -5,32 +5,75 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KPI Tracker · Sign in</title>
 <style>
-  :root{--bg:#f5f6f8;--card:#fff;--tx:#14181f;--tx2:#5b6472;--line:#dde1e8;--acc:#2f5bea;--err:#c62828}
-  @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--tx:#eef1f6;--tx2:#9aa3b2;--line:#2a303b;--acc:#6c8cff;--err:#ff7a7a}}
+  :root{--tx:#eef3ff;--tx2:#a9b8d8;--acc:#6ea8ff;--acc2:#3d7bf0;--err:#ff9a9a;--line:rgba(160,190,255,.22)}
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}
-  form{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px}
-  h1{font-size:20px;margin:0 0 4px}
-  p{margin:0 0 20px;color:var(--tx2);font-size:14px}
-  label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
-  input{width:100%;padding:11px 12px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:9px}
-  input:focus{outline:2px solid var(--acc);outline-offset:1px}
-  button{width:100%;margin-top:16px;padding:11px;font:inherit;font-weight:600;color:#fff;background:var(--acc);border:0;border-radius:9px;cursor:pointer}
-  .err{margin-top:14px;color:var(--err);font-size:13.5px;min-height:1em}
+  html,body{height:100%}
+  body{
+    margin:0;min-height:100vh;color:var(--tx);overflow-x:hidden;position:relative;
+    font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:linear-gradient(135deg,#050b1c 0%,#0a1a3d 52%,#0b2352 100%);
+    display:grid;place-items:center;padding:88px 20px 72px
+  }
+  /* soft glow on the right, like a lit panel */
+  body::before{content:"";position:fixed;top:-8%;right:-6%;width:62%;height:78%;
+    background:radial-gradient(ellipse at 60% 30%,rgba(86,140,255,.34),rgba(86,140,255,0) 68%);pointer-events:none}
+  /* thin diagonal light lines */
+  .lines{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+  .lines i{position:absolute;top:-10%;height:130%;width:1px;transform:rotate(14deg);
+    background:linear-gradient(180deg,rgba(150,190,255,0),rgba(150,190,255,.5),rgba(150,190,255,0))}
+  .lines i:nth-child(1){left:64%}
+  .lines i:nth-child(2){left:81%;opacity:.7}
+  .brand{position:fixed;top:28px;left:34px;font-weight:700;letter-spacing:.2px;font-size:16px}
+  .brand span{color:var(--acc)}
+  .brand small{display:block;margin-top:2px;font-weight:500;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2)}
+  .card{
+    position:relative;width:100%;max-width:440px;
+    padding:46px 48px;border-radius:22px;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03));
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 30px 80px rgba(0,8,40,.55)
+  }
+  h1{font:400 34px/1.15 Georgia,"Times New Roman",serif;margin:0 0 8px}
+  .sub{margin:0 0 28px;color:var(--tx2);font-size:14px}
+  a.google{
+    display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;
+    padding:13px 16px;font-weight:600;font-size:15px;color:#fff;border-radius:11px;
+    background:linear-gradient(180deg,var(--acc),var(--acc2));
+    box-shadow:0 8px 24px rgba(61,123,240,.35);transition:transform .12s,box-shadow .12s
+  }
+  a.google:hover{transform:translateY(-1px);box-shadow:0 12px 30px rgba(61,123,240,.5)}
+  a.google svg{width:18px;height:18px;background:#fff;border-radius:50%;padding:2px}
+  .note{margin:18px 0 0;font-size:12.5px;color:var(--tx2);text-align:center}
+  .err{margin-top:16px;color:var(--err);font-size:13.5px;min-height:1.3em;text-align:center}
+  .foot{position:fixed;bottom:24px;left:34px;font-size:12px;color:var(--tx2)}
+  @media (max-width:760px){
+    body{padding:80px 16px 64px}
+    .card{padding:30px 26px}
+    .brand{left:20px}.foot{left:20px}
+  }
 </style>
 </head>
 <body>
-<form method="post" action="/login">
-  <h1>KPI Tracker</h1>
-  <p>Enter the password to continue.</p>
-  <label for="pw">Password</label>
-  <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required>
-  <button type="submit">Sign in</button>
-  <div class="err" id="err" role="alert"></div>
-</form>
+<div class="lines"><i></i><i></i></div>
+<div class="brand">Regalis <span>Capital</span><small>KPI Dashboard</small></div>
+
+<main class="card">
+  <div>
+    <h1>Welcome back</h1>
+    <p class="sub">Sign in with your company Google account to continue.</p>
+    <a class="google" href="/auth/google">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.4 0 20.1 0 24s1 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+      Sign in with Google
+    </a>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note">Access is limited to people on the access list.</p>
+  </div>
+</main>
+
+<div class="foot">Regalis Capital · Internal use only</div>
 <script>
   const e = new URLSearchParams(location.search).get('error');
-  const msgs = {bad: 'That password is not right.', locked: 'Too many wrong tries. Try again in 15 minutes.', setup: 'Login is not set up yet. Ask the admin.'};
+  const msgs = {setup: 'Login is not set up yet. Ask the admin.', denied: 'Your account is not on the access list. Ask Ops to add you.', google: 'Google sign-in did not complete. Please try again.', state: 'Sign-in expired. Please try again.', sheet: 'Could not read the access list. Please try again in a minute.'};
   if (e) document.getElementById('err').textContent = msgs[e] || '';
 </script>
 </body>

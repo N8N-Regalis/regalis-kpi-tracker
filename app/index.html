@@ -4766,9 +4766,11 @@ fetch('/api/session',{cache:'no-store'})
   .then(r=>r.ok?r.json():Promise.reject())
   .then(s=>{
     S.admin=s.role==='admin';
-    document.getElementById('roleAv').textContent=S.admin?'AD':'CO';
-    document.getElementById('roleName').textContent=S.admin?'Admin':'Contractor';
-    document.getElementById('roleSub').textContent=S.admin?'Full access':'View only';
+    S.user=s;
+    const who=(s.name||'').trim();
+    document.getElementById('roleAv').textContent=who?who.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase():(S.admin?'AD':'CO');
+    document.getElementById('roleName').textContent=who||(S.admin?'Admin':'Contractor');
+    document.getElementById('roleSub').textContent=s.title?(s.title==='Ops'?'Full access':(s.position||s.title)):(S.admin?'Full access':'View only');
     boot();})
   .catch(()=>{location.href='/login';});
 

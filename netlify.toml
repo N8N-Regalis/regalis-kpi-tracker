@@ -23,6 +23,12 @@
   force = true
 
 [[redirects]]
+  from = "/auth/*"
+  to = "https://regalis-kpi-tracker-production.up.railway.app/auth/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/logout"
   to = "https://regalis-kpi-tracker-production.up.railway.app/logout"
   status = 200
