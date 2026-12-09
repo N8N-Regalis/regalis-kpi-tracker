@@ -14,6 +14,7 @@ const FROM_STAGE = 'DEAL_PRESENTATION';
 const TO_STAGES = ['INTRO_CALL', 'SELLER_CALL', 'IOI_STAGE', 'NEGOTIATION'];
 const STATUS_FIELD = 'UF_CRM_1755185977882';
 const VOLUME_FIELD = 'UF_CRM_1770744593756';
+const LOW_SINCE_FIELD = 'UF_CRM_1796068066795'; /* "Low volume since" (date): the client is held to the monthly rule only from this date; before it, the weekly rule */
 const PRESENTED_DATE_FIELD = 'UF_CRM_1768236671239';
 const AXED_STAGE = 'LOSE';
 const AXED_REASON_FIELD = 'UF_CRM_1755636401';
@@ -35,7 +36,7 @@ async function calculate({ from: rangeFrom, to }) {
   const optionName = field => new Map((contactFields.result?.[field]?.items || []).map(item => [String(item.ID), item.VALUE]));
   const statusName = optionName(STATUS_FIELD), volumeName = optionName(VOLUME_FIELD);
 
-  const contacts = await listPaged('crm.contact.list', { select: ['ID', 'NAME', 'LAST_NAME', 'ASSIGNED_BY_ID', STATUS_FIELD, VOLUME_FIELD] }, listItems);
+  const contacts = await listPaged('crm.contact.list', { select: ['ID', 'NAME', 'LAST_NAME', 'ASSIGNED_BY_ID', STATUS_FIELD, VOLUME_FIELD, LOW_SINCE_FIELD] }, listItems);
   const clients = new Map();
   let notAssociate = 0;
   for (const contact of contacts) {
@@ -45,6 +46,8 @@ async function calculate({ from: rangeFrom, to }) {
     const volume = volumeName.get(String(contact[VOLUME_FIELD])) || null;
     const client = { id: String(contact.ID), name: [contact.NAME, contact.LAST_NAME].filter(Boolean).join(' ').trim() || `Client ${contact.ID}`,
       volume: volume === 'Low' || volume === 'Medium' ? 'Low' : 'Normal', volumeSet: Boolean(volume), deals: [] };
+    const since = String(contact[LOW_SINCE_FIELD] || '').slice(0, 10);
+    client.lowSince = client.volume === 'Low' && /^\d{4}-\d{2}-\d{2}$/.test(since) ? since : null; /* Low with no date = Low for the whole window */
     clients.set(client.id, client);
     associate.clients.push(client);
   }
@@ -98,10 +101,14 @@ async function calculate({ from: rangeFrom, to }) {
     name: associate.name,
     clients: associate.clients.sort((a, b) => a.name.localeCompare(b.name)).map(client => ({
       id: client.id, name: client.name, volume: client.volume, volumeSet: client.volumeSet, url: `${portal}/crm/contact/details/${client.id}/`,
+      lowSince: client.lowSince,
+      /* the weekly rule applies to weeks that ended before the client became Low; the monthly rule to months from the one it became Low, counting deals from that date */
+      weeklyOn: weeks.map(week => client.volume === 'Normal' || Boolean(client.lowSince && addDays(week.start, 6) < client.lowSince)),
+      monthlyOn: Object.fromEntries(months.map(month => [month, client.volume === 'Low' && (!client.lowSince || month >= client.lowSince.slice(0, 7))])),
       weekly: weeks.map(week => client.deals.filter(deal => deal.week === week.start).length),
       weeklyAccepted: weeks.map(week => client.deals.filter(deal => deal.week === week.start && deal.accepted).length),
-      monthly: Object.fromEntries(months.map(month => [month, client.deals.filter(deal => deal.day.startsWith(month)).length])),
-      monthlyAccepted: Object.fromEntries(months.map(month => [month, client.deals.filter(deal => deal.day.startsWith(month) && deal.accepted).length])),
+      monthly: Object.fromEntries(months.map(month => [month, client.deals.filter(deal => deal.day.startsWith(month) && (!client.lowSince || deal.day >= client.lowSince)).length])),
+      monthlyAccepted: Object.fromEntries(months.map(month => [month, client.deals.filter(deal => deal.day.startsWith(month) && deal.accepted && (!client.lowSince || deal.day >= client.lowSince)).length])),
       deals: client.deals.sort((a, b) => (a.day < b.day ? -1 : 1)).map(deal => ({ ...deal, url: `${portal}/crm/deal/details/${deal.id}/` }))
     }))
   }));
@@ -112,7 +119,7 @@ async function calculate({ from: rangeFrom, to }) {
     notes: [
       'A deal is presented when it has a Presented Date, counted in the week (or month) of that date. It is accepted when it also moved straight from Video Presentation to Broker Intro Call, Seller Call, IOI Stage or LOI Stage (a deal with no Presented Date is counted on the day it moved). Each deal is counted once. Deals axed with the reason Auto-axed are not counted.',
       "Clients counted: Client's Status is Deal Flow and the Responsible person is an active M&A Associate.",
-      'Normal volume (and any client with no volume set), per week: Target = at least 1 accepted and at least 2 presented; Exceptional = 3 or more accepted; Below target = fewer than 2 presented or no accepted deal. Low volume, per month: Target = at least 1 accepted and 2 presented; Exceptional = 2 or more accepted; Below target = 0 presented in 2 months.'
+      'Normal volume (and any client with no volume set), per week: Target = at least 1 accepted and at least 2 presented; Exceptional = 3 or more accepted; Below target = fewer than 2 presented or no accepted deal. Low volume, per month and only from the "Low volume since" date of the client (weekly rule before it; no date = Low from the start): Target = at least 1 accepted and 2 presented; Exceptional = 2 or more accepted; Below target = 0 presented in 2 months.'
     ]
   };
 }
