@@ -8,7 +8,30 @@ const rate = (num, den) => (den ? Math.round(num / den * 1000) / 10 : null);
 /* the paths (under /api) every signed-in person may call: connection status and the person list/KPIs that are filtered below */
 const OPEN = new Set(['/session', '/health', '/bitrix/test', '/notion/test', '/sheets/test', '/bitrix/stages']);
 
+const SHEET_ASSISTANTS = { 189: 'Brian', 103: 'Aldwin' };
+
 const FILTERS = {
+  /* Time to Fill and Audits are credited to named people (Talent Administrators, Auditing Specialists): shown only when one of them is in scope */
+  '/kpi/time-to-fill': (d, allow) => {
+    const admins = (d.admins || []).filter(a => allow(a.bitrixId));
+    return admins.length ? { ...d, admins } : { ...d, admins: [], hires: [] };
+  },
+
+  '/kpi/audits': (d, allow) => {
+    const specialists = (d.specialists || []).filter(a => allow(a.bitrixId));
+    return specialists.length ? { ...d, specialists } : { ...d, specialists: [], items: [] };
+  },
+
+  /* the Deal Operations tracker: the Jessa tab is Jessa's own, and the Raw Log has one row per answered LOI with the Assistant's first name */
+  '/sheets/Jessa': (d, allow) => (allow('107') ? d : { ...d, rows: [] }),
+
+  '/sheets/Raw Log': (d, allow) => {
+    const names = Object.entries(SHEET_ASSISTANTS).filter(([id]) => allow(id)).map(([, name]) => name);
+    const rows = d.rows || [];
+    const column = (rows[0] || []).indexOf('Assistant');
+    return { ...d, rows: rows.length && column >= 0 ? [rows[0], ...rows.slice(1).filter(row => names.includes(row[column]))] : [] };
+  },
+
   '/bitrix/users': (d, allow) => ({ ...d, users: (d.users || []).filter(user => allow(user.id)) }),
 
   '/kpi/signed-lois': (d, allow) => {
@@ -98,8 +121,12 @@ const FILTERS = {
 };
 
 /* returns { status } to refuse, or { filter } to apply to the JSON the route sends, or {} to leave it alone */
-function rule(path, scope) {
+function rule(rawPath, scope, titles) {
+  let path = rawPath;
+  try { path = decodeURIComponent(rawPath); } catch { /* keep the raw path */ }
   if (scope.all || OPEN.has(path) && !FILTERS[path]) return {};
+  /* LOI and Closing Conversion is a company-wide figure credited to the Assistant Deal Execution Managers: shown only when one is in scope */
+  if (path === '/kpi/conversion') return titles && [...scope.ids].some(id => /^assistant deal exec(ution)? manager$/i.test(titles.get(id) || '')) ? {} : { status: 403 };
   const filter = FILTERS[path];
   if (!filter) return { status: 403 };
   const allow = id => scope.ids.has(String(id));

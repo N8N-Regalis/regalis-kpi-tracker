@@ -103,7 +103,12 @@ app.use(async (req, res, next) => {
     return req.path.startsWith('/api') ? res.status(503).json({ error: 'Access list unavailable, try again in a minute' }) : res.status(503).send('Access list unavailable, try again in a minute');
   }
   if (!req.path.startsWith('/api')) return next();
-  const rule = scope.rule(req.path.replace(/^\/api/, ''), req.scope);
+  const apiPath = req.path.replace(/^\/api/, '');
+  let titles = null;
+  if (apiPath === '/kpi/conversion' && !req.scope.all) {
+    try { titles = new Map((await bitrix.loadCached('users', bitrix.getUsers)).data.map(user => [String(user.id), user.title || ''])); } catch { titles = null; }
+  }
+  const rule = scope.rule(apiPath, req.scope, titles);
   if (rule.status) return res.status(rule.status).json({ error: 'Not available for your access level' });
   if (rule.filter) {
     const send = res.json.bind(res);

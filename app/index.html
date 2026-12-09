@@ -1295,7 +1295,7 @@ const NAV=[
 ];
 function renderNav(){
   document.getElementById('navs').innerHTML=NAV.map(g=>
-   `<div class="ngl">${g.g}</div>`+g.items.filter(it=>it.id!=='admin'||S.admin).map(it=>
+   `<div class="ngl">${g.g}</div>`+g.items.filter(it=>!['admin','kpicheck'].includes(it.id)||S.admin).map(it=>
      `<button class="ni ${S.view===it.id?'on':''}" data-nav="${it.id}">${ic(it.i,17,1.8)}<span>${it.n}</span>
       ${it.b?`<span class="nb">${it.b()}</span>`:''}${it.bg?`<span class="nb g">${it.bg()}</span>`:''}${it.bm?`<span class="nb m">${it.bm()}</span>`:''}</button>`).join('')).join('');
   document.getElementById('mob').innerHTML=[
@@ -4241,7 +4241,7 @@ function openLivePerson(id){
 const VIEWS={overview:vLiveOverview,attention:vLiveAttention,bonus:vLiveBonus,warnings:vLiveWarnings,guide:vLiveGuide,
   people:vLivePeople,pipeline:vLivePipeline,kpicheck:vKpiCheck,reports:vLiveReports,status:vLiveStatus,admin:vAdmin};
 function render(){
-  if(S.view==='admin'&&!S.admin)S.view='overview';
+  if((S.view==='admin'||S.view==='kpicheck')&&!S.admin)S.view='overview';
   document.getElementById('content').innerHTML=(VIEWS[S.view]||vOverview)();
   renderNav();renderTop();
 }
