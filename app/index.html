@@ -439,9 +439,22 @@ table.tbl td .tag{vertical-align:middle}
   body{background:#fff}
   .card,.tcard{break-inside:avoid;box-shadow:none}
 }
+/* first-load screen: shown until every source has loaded (or the time limit), unless a saved copy is on screen */
+#bootLoad{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--tx)}
+#bootLoad[hidden]{display:none}
+#bootLoad .bl{width:min(420px,88vw);text-align:center}
+#bootLoad .bls{width:34px;height:34px;margin:0 auto 18px;border:3px solid var(--line2);border-top-color:var(--acc);border-radius:50%;animation:sp .9s linear infinite}
+#bootLoad h2{margin:0 0 6px;font-size:19px;font-weight:640}
+#bootLoad p{margin:0;font-size:13.5px;color:var(--tx2)}
+#bootLoad .blb{height:6px;margin:18px 0 8px;border-radius:99px;background:var(--line);overflow:hidden}
+#bootLoad .blb i{display:block;height:100%;width:4%;border-radius:99px;background:var(--acc);transition:width .35s}
+#bootLoad .blc{font-size:12.5px;color:var(--tx3)}
+#bootLoad button{margin-top:18px;padding:8px 14px;font:inherit;font-size:13px;color:var(--tx);background:var(--panel);border:1px solid var(--line2);border-radius:8px;cursor:pointer}
+#bootLoad button[hidden]{display:none}
 </style>
 </head>
 <body>
+<div id="bootLoad" hidden role="status" aria-live="polite"><div class="bl"><div class="bls"></div><h2>Loading your dashboard</h2><p id="blMsg">Connecting to Bitrix…</p><div class="blb"><i id="blBar"></i></div><div class="blc" id="blCount"></div><button type="button" id="blSkip" hidden>Show what has loaded</button></div></div>
 <div class="app">
   <aside class="nav">
     <div class="brand">
@@ -4396,9 +4409,35 @@ async function syncBitrix(force){
     computeAllScores();
     sourceBadge();renderTop();render();
     loadSlowKpis(force);
+    BOOT.syncDone=true;
   }
 }
 function doRefresh(){return syncBitrix(true);}
+
+/* ---- First-load screen: waits for every source so the first numbers on screen are the final ones. Skipped when a saved copy is shown. ---- */
+const BOOT={on:false,syncDone:false,start:0,timer:null,limit:150000,skipAfter:25000};
+function bootLoadStart(){
+  const el=document.getElementById('bootLoad');if(!el)return;
+  BOOT.on=true;BOOT.start=Date.now();el.hidden=false;
+  document.getElementById('blSkip').onclick=bootLoadEnd;
+  BOOT.timer=setInterval(bootLoadTick,400);
+}
+function bootLoadEnd(){
+  if(!BOOT.on)return;
+  BOOT.on=false;clearInterval(BOOT.timer);
+  const el=document.getElementById('bootLoad');if(el)el.hidden=true;
+  try{render();}catch(e){}
+}
+function bootLoadTick(){
+  if(!BOOT.on)return;
+  const total=SLOW_KEYS.length,waited=Date.now()-BOOT.start;
+  const loaded=BOOT.syncDone?SLOW_KEYS.filter(k=>DATA[k]&&!DATA[k].loading).length:0;
+  const msg=document.getElementById('blMsg'),count=document.getElementById('blCount'),bar=document.getElementById('blBar');
+  if(!BOOT.syncDone){msg.textContent='Connecting to Bitrix…';count.textContent='';bar.style.width='6%';}
+  else{msg.textContent='Reading the KPI sources. This usually takes about a minute.';count.textContent=loaded+' of '+total+' sources loaded';bar.style.width=(10+Math.round(loaded/total*90))+'%';}
+  document.getElementById('blSkip').hidden=waited<BOOT.skipAfter;
+  if((BOOT.syncDone&&!slowStillLoading())||waited>=BOOT.limit)bootLoadEnd();
+}
 
 /* ---- Saved copy of the last good load: shown straight away on reload while Bitrix is read again ---- */
 const CACHE_KEY='kt.cache.v1';
@@ -4769,7 +4808,9 @@ function boot(){
   PEOPLE.splice(0);TEAMS.splice(0);PIPE.splice(0);WARN.splice(0);USERS.splice(0);
   SOURCES.forEach(source=>{source.ok=false;source.last='Not synced';});
   hydrate();
-  restoreCache();
+  /* ?fresh=1 forgets the saved copy first, so the loading screen can be seen on demand */
+  if(/[?&]fresh=1/.test(location.search)){try{localStorage.removeItem(CACHE_KEY);}catch(e){}}
+  if(!restoreCache())bootLoadStart();
   render();
   loadSnapshot();
 }
