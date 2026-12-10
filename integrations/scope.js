@@ -6,7 +6,7 @@ const sum = (list, pick) => list.reduce((total, item) => total + (Number(pick(it
 const rate = (num, den) => (den ? Math.round(num / den * 1000) / 10 : null);
 
 /* the paths (under /api) every signed-in person may call: connection status and the person list/KPIs that are filtered below */
-const OPEN = new Set(['/session', '/health', '/bitrix/test', '/notion/test', '/sheets/test', '/bitrix/stages']);
+const OPEN = new Set(['/comments', '/session', '/health', '/bitrix/test', '/notion/test', '/sheets/test', '/bitrix/stages']);
 
 const SHEET_ASSISTANTS = { 189: 'Brian', 103: 'Aldwin' };
 
@@ -125,6 +125,8 @@ function rule(rawPath, scope, titles) {
   let path = rawPath;
   try { path = decodeURIComponent(rawPath); } catch { /* keep the raw path */ }
   if (scope.all || OPEN.has(path) && !FILTERS[path]) return {};
+  /* comments check the person's scope and the user's role inside their own routes, so the gate lets every /comments path through */
+  if (path === '/comments' || path.startsWith('/comments/')) return {};
   /* LOI and Closing Conversion is a company-wide figure credited to the Assistant Deal Execution Managers: shown only when one is in scope */
   if (path === '/kpi/conversion') return titles && [...scope.ids].some(id => /^assistant deal exec(ution)? manager$/i.test(titles.get(id) || '')) ? {} : { status: 403 };
   const filter = FILTERS[path];

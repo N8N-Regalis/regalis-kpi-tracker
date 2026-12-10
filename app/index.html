@@ -290,7 +290,7 @@ table.tbl tbody tr:hover{background:var(--panel2)}
 /* drawer */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:150;opacity:0;pointer-events:none;transition:opacity .2s}
 .scrim.on{opacity:1;pointer-events:auto}
-.dw{position:fixed;top:0;right:0;bottom:0;width:min(1020px,100vw);background:var(--panel);border-left:1px solid var(--line);z-index:151;transform:translateX(100%);transition:transform .26s cubic-bezier(.32,.72,0,1);display:flex;flex-direction:column;box-shadow:var(--sh2)}
+.dw{position:fixed;top:0;right:0;bottom:0;width:min(1500px,88vw);background:var(--panel);border-left:1px solid var(--line);z-index:151;transform:translateX(100%);transition:transform .26s cubic-bezier(.32,.72,0,1);display:flex;flex-direction:column;box-shadow:var(--sh2)}
 .dw.on{transform:none}
 .dwh{padding:19px 20px;border-bottom:1px solid var(--line);flex:none;position:relative}
 .dwb{flex:1;overflow-y:auto;padding:20px}
@@ -371,6 +371,11 @@ table.tbl tbody tr:hover{background:var(--panel2)}
 /* board */
 .bwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 table.bgrid{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
+table.bgrid.bgin{width:auto}
+.bgrid.bgin th:not(.cl):not(.sm),.bgrid.bgin td:not(.cl):not(.sm){min-width:46px}
+.bgrid.bgin th.sm,.bgrid.bgin td.sm{padding-left:14px;padding-right:14px}
+/* the opened day-by-day panel must not widen the people list above it */
+.bgrid tr.bopen>td>.sec{contain:inline-size;white-space:normal}
 .bgrid th,.bgrid td{padding:6px 4px;text-align:center;white-space:nowrap}
 .bgrid thead th{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);font-size:11px;font-weight:650;color:var(--tx3);letter-spacing:.02em;z-index:2}
 .bgrid th.cl,.bgrid td.cl{text-align:left;padding-left:15px;padding-right:12px;position:sticky;left:0;background:var(--panel);z-index:1;min-width:172px;border-right:1px solid var(--line)}
@@ -380,6 +385,7 @@ table.bgrid{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5p
 .bgrid td.sm{border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
 .bgrid .dnum{font-size:11.5px;font-weight:650;color:var(--tx2)}
 .bgrid .dwk{font-size:9.5px;color:var(--tx3);font-weight:500}
+.nb:empty{display:none}
 .bcell{width:25px;height:25px;border-radius:6px;display:inline-grid;place-items:center;font-size:12px;font-weight:700;border:1px solid transparent}
 .bcell.hit{background:var(--good-bg);color:var(--good);border-color:var(--good-ln)}
 .bcell.miss{background:var(--bad-bg);color:var(--bad);border-color:var(--bad-ln)}
@@ -476,6 +482,7 @@ table.tbl td .tag{vertical-align:middle}
       <div class="sp"></div>
       <button class="ctl" id="refreshBtn"></button>
       <button class="ctl" id="expBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg> <span class="hide">Export</span></button>
+      <button class="tbtn" id="bellBtn" style="position:relative" data-tip="New comments and Review requests on the people you can see." data-hdr="Comments"></button>
       <button class="tbtn" id="guideBtn" data-nav="guide" data-tip="Opens the step-by-step guide on how to use this tracker. There is one for management and one for admins." data-hdr="Guide / SOP"></button>
       <button class="tbtn" id="themeBtn"></button>
       <form method="post" action="/logout" style="margin:0"><button class="tbtn" type="submit" data-tip="Sign out of the tracker." data-hdr="Sign out"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
@@ -696,9 +703,9 @@ const KPIS=[
  bExc:'More than 80% of each associate\u2019s deals accepted by the Valuation Team',bTgt:'65% or more of sourced deals accepted by the Valuation Team',bBelow:'Under 65% accepted by the Valuation Team'},
 {id:'deals_presented',n:'Deals Presented per Client per Week',role:'M&A Associate',team:'Deal Team',status:'active',
  what:'Accepted and presented deals, counted per client per week. No week should have zero deals presented for a client.',
- exp:'At least 1 per client per week',tgt:1,exc:2,max:4,unit:'/wk',cadence:'Weekly',source:'Bitrix',
- bExc:'At least 2 accepted and presented deals per client per week',bTgt:'At least 1 accepted and presented deal per client per week',bBelow:'Zero deals presented for 1 week',
- note:'Low-volume clients follow a monthly variant. Unresponsive clients are not recorded.'}
+ exp:'2 presented or 1 accepted per client per week',tgt:2,exc:3,max:5,unit:'/wk',cadence:'Weekly',source:'Bitrix',
+ bExc:'Outstanding: over 4 presented or over 3 accepted. Exceptional: over 2 presented or over 2 accepted',bTgt:'2 presented or 1 accepted deal per client per week',bBelow:'Fewer than 2 presented and no accepted deal in the week',
+ note:'Low and Medium volume clients are not scored. The person gets the lowest level among their clients. Unresponsive clients are not recorded.'}
 ];
 const KSTAT={active:{l:'Active',t:'Being measured and scored right now.'},
              hold:{l:'On Hold',t:'Paused. People in this role are not scored, but the KPI and its history are kept. Turn it back on any time.'},
@@ -1290,7 +1297,8 @@ const NAV=[
    {id:'overview',n:'Overview',i:'home'},
   {id:'attention',n:'Needs Attention',i:'flag'},
   {id:'bonus',n:'KPI Bonus',i:'star'},
-  {id:'warnings',n:'Early Warnings',i:'bell'}
+  {id:'warnings',n:'Early Warnings',i:'bell'},
+  {id:'reviewq',n:'Comments',i:'file',b:()=>cmaPending()||''}
  ]},
  {g:'Look deeper',items:[
    {id:'people',n:'Teams & People',i:'users'},
@@ -2489,6 +2497,8 @@ const SOP_MGMT=[
  {t:'Find anyone in Teams & People',d:'The <b>List</b> view shows every active contractor from Bitrix with their latest result. Search by name or job title, filter by team, job title or person, sort the list, or pick dates to see each person’s result for that stretch. <b>Export list</b> downloads what you see.'},
  {t:'Use the Board when you manage many people in one role',d:'Teams & People → <b>Board</b> → pick a job title. The table ranks everyone in that role with their hit rate. Click a row to see that person day by day: <b>✓</b> met, <b>✕</b> missed, a dot means nothing to count that day, and <b>OOO</b> means approved leave, which is not scored. Ranges longer than 24 working days show one square per week. The Dates button changes the range.'},
  {t:'Send the Company Report to partners',d:'Company Report → <b>Print report</b>, then choose Save as PDF. It summarises the whole company, each team, who needs action now, who is doing well, and the data gaps that limit the scores. <b>Export contractors</b> gives a spreadsheet.'},
+ {t:'Leave a comment on a person',d:'Open the person’s panel and scroll to the <b>Comments</b> card under the KPI score table. Pick the KPI (or General) and the period, then choose the kind. A <b>Note</b> is shown only. A <b>Review request</b> goes to Ops, who approve or reject it; use it when you think a result should be looked at again. Type your text (up to 1,000 characters) and click <b>Post comment</b>. You can comment only on people in your team or department. A comment cannot be edited, but you can click <b>Withdraw</b> on your own Review request while it is still Pending. A decision is shown on the comment only and never changes a score.'},
+ {t:'See every comment on the Comments page',d:'<b>Comments</b> in the Daily view lists every Note and Review request on the people you can see, newest first. Use the filters at the top: All, Pending, Approved, Rejected and Notes. Withdrawn requests show only under <b>Withdrawn</b>. Search a person’s name or words in a comment, click a name to open their panel, and click a comment to read all of it. The bell at the top right counts what is new for you: comments from others, and the decision on your own requests. The panel and the People list also show a <b>Review pending</b> tag while a request is waiting.'},
  {t:'If a number looks wrong, check three things',d:'First <b>System Status</b>: if a source is not connected, the numbers that depend on it show No Data rather than an old value. Second, open the person’s panel and read the card for that KPI, which lists the deals, tasks or rows that were counted. Third, the <b>Data gaps</b> list at the bottom of the Company Report names fields missing in Bitrix that hold scores back.'},
  {t:'Refresh before a meeting',d:'The button at the top right reads Bitrix again and shows when the data was last pulled. Some KPIs take about a minute to load. A banner says so, and the numbers can change until it disappears.'}
 ];
@@ -2498,6 +2508,7 @@ const SOP_ADMIN=[
  {t:'Review what each KPI measures',d:'<b>KPI settings</b> lists every KPI with the role it applies to, how often it is measured, its source, its target and how many people it covers. Click <b>Edit</b> to see its state, what it measures, its target, bands, tracking and who it affects.'},
  {t:'Put a KPI on hold or bring it back',d:'<b>Put on hold</b> stops scoring everyone on that KPI, and they show No Data rather than failing. <b>Reactivate</b> brings it back. The page tells you how many people are affected.'},
  {t:'Check that your changes held',d:'Edits here change what this tracker shows, never Bitrix. After you save a change, reload the page and confirm it is still there before you rely on it.'},
+ {t:'Decide Review requests',d:'Open <b>Comments</b>. Ops start on the <b>Pending</b> filter, which lists the Review requests waiting for a decision. Read the request, open the person if you need to, then click <b>Approve</b> or <b>Reject</b>. Only Ops can decide, a request can be decided once, and the decision is shown on the comment with your name and the time. Neither choice changes any score. Ops can write Notes but not Review requests. Comments are saved in the <b>Comments</b> tab of the Access list sheet, the only tab this tracker writes to.'},
  {t:'Watch System Status',d:'It lists the sources behind the numbers: Bitrix deals, stages and contractors, Google Sheets and Notion. If one is not connected, fix the connection and refresh.'},
  {t:'Keep the Bitrix fields filled in',d:'Many scores depend on fields people fill in Bitrix, such as Client Deal Volume, Filled Date or Closing Analyst. The <b>Data gaps</b> list in the Company Report shows which are missing. Fixing them in Bitrix improves the scores at the next refresh.'},
  {t:'Leave comes from the OOO Tracker sheet',d:'Approved leave in the OOO Tracker is not scored and shows as OOO. A leave marked unexcused or rejected still counts. If someone is on leave but does not show as OOO, check that the nickname and full name on the CONTRACTOR tab match their name in Bitrix.'},
@@ -2508,6 +2519,7 @@ const GUIDE_PAGES=[
  ['attention','Needs Attention','People at Problem or Needs Attention, worst first.','When Overview shows anything red or amber'],
  ['warnings','Early Warnings','People drifting below target, before they reach Problem.','Once a week'],
  ['bonus','KPI Bonus','Who has been Exceptional, month by month, and for how many months in a row.','At month end'],
+ ['reviewq','Comments','Every Note and Review request on the people you can see, with filters and a search.','To read comments, or for Ops to decide requests'],
  ['people','Teams & People','Everyone as a list, or the Board to compare a job title day by day.','To find a person or compare a role'],
  ['kpicheck','KPI Check','Whether each KPI moves together with business results.','Quarterly, when reviewing the KPIs'],
  ['reports','Company Report','A written summary to print or export.','Before partner meetings'],
@@ -2973,7 +2985,7 @@ function sheetGroup(items,keyOf){
 let SCORE_SINK=null;
 function zoneKey(text){
   const t=String(text||'').trim();
-  if(/^exceptional/i.test(t))return 'exceptional';
+  if(/^(exceptional|outstanding)/i.test(t))return 'exceptional'; /* Outstanding counts as the top score */
   if(/^target/i.test(t))return 'ontrack';
   if(/not below target yet|^zero|^no signed loi|^watch/i.test(t))return 'attention';
   if(/^below target/i.test(t))return 'problem';
@@ -3239,38 +3251,27 @@ function dealsPresentedCard(person){
   if(!a)return wrap('<p style="font-size:13.5px;color:var(--tx2)">No Deal Flow clients have this person as their Responsible person in Bitrix.</p>');
   const weeks=d.weeks,doneIdx=weeks.map((w,i)=>i).filter(i=>!weeks[i].inProgress);
   const last=doneIdx[doneIdx.length-1];
-  const weekly=a.clients.filter(c=>c.weeklyOn.some(Boolean)),monthly=a.clients.filter(c=>c.volume!=='Normal');
-  const wOn=(c,i)=>c.weeklyOn[i]; /* a client is held to the weekly rule only in weeks before its Low volume since date */
-  const wZone=(c,i)=>{const p=c.weekly[i],ac=c.weeklyAccepted[i];return p<2||ac<1?'Below target':ac>=3?'Exceptional':'Target';};
+  const weekly=a.clients.filter(c=>c.weeklyOn.some(Boolean)),notScored=a.clients.filter(c=>c.volume!=='Normal').length; /* Low and Medium volume clients are not scored */
+  const lvl=z=>z==='Outstanding'?'<span style="background:#DCEBFA;color:#1B5A96;border:1px solid #B5D2F0;border-radius:6px;padding:1px 8px;font-weight:620">Outstanding</span>':liveEscape(z);
+  const wOn=(c,i)=>c.weeklyOn[i];
+  const wZone=(c,i)=>{const p=c.weekly[i],ac=c.weeklyAccepted[i];return p>4||ac>3?'Outstanding':p>2||ac>2?'Exceptional':p>=2||ac>=1?'Target':'Below target';};
   const wk_=i=>weekly.filter(c=>wOn(c,i)),below=i=>wk_(i).filter(c=>wZone(c,i)==='Below target').length;
-  const zoneOf=i=>!wk_(i).length?'—':weekAway(a.bitrixId,weeks[i])?'On leave':below(i)>0?'Below target':wk_(i).every(c=>wZone(c,i)==='Exceptional')?'Exceptional':'Target';
-  const monthNow=iso(TODAY).slice(0,7),monthPrev=d.months.filter(m=>m<monthNow).pop(),monthPrev2=d.months.filter(m=>m<monthPrev).pop();
-  const mZone=c=>{if(!c.monthlyOn[monthPrev])return 'Not yet monthly';const p=c.monthly[monthPrev]||0,ac=c.monthlyAccepted[monthPrev]||0;
-    if(p>=2&&ac>=1)return ac>=2?'Exceptional':'Target';
-    if(monthPrev2&&c.monthlyOn[monthPrev2]&&p+(c.monthly[monthPrev2]||0)===0)return 'Below target';
-    return 'Not met (not below target yet)';};
+  const zoneOf=i=>!wk_(i).length?'—':weekAway(a.bitrixId,weeks[i])?'On leave':below(i)>0?'Below target':wk_(i).every(c=>wZone(c,i)==='Outstanding')?'Outstanding':wk_(i).every(c=>wZone(c,i)==='Exceptional'||wZone(c,i)==='Outstanding')?'Exceptional':'Target';
   const weeklyZone=!weekly.length?null:last==null?(weeks.some(w=>w.inProgress)?'In progress':'No Data'):zoneOf(last)==='—'?null:zoneOf(last);
-  const mzs=monthPrev?monthly.map(mZone).filter(z=>z!=='Not yet monthly'):[];
-  const monthlyZone=!monthly.length?null:!monthPrev?'In progress':!mzs.length?null:mzs.includes('Below target')?'Below target':mzs.some(z=>/not below/.test(z))?'Not met (not below target yet)':mzs.every(z=>z==='Exceptional')?'Exceptional':'Target';
-  const parts=[weeklyZone,monthlyZone].filter(Boolean);
-  const scored=parts.filter(x=>x!=='On leave'); /* a week spent entirely on approved leave is not scored */
-  const status=!parts.length?'No Data':!scored.length?'On leave':scored.includes('Below target')?'Below target':scored.some(z=>/not below/.test(z))?'Not met (not below target yet)':scored.includes('In progress')?'In progress':scored.includes('No Data')?'No Data':scored.includes('Target')?'Target':'Exceptional';
+  const status=weeklyZone||'No Data';
   noteScore('Deals Presented per Client per Week',status);
   if(weekly.length)noteSeries('Deals Presented per Client per Week','week',weeks.map((w,i)=>({label:loiShortDay(w.start),iso:w.start,text:w.inProgress?'In progress':zoneOf(i)})));
   const wk=w=>liveEscape(loiShortDay(w.start))+(w.inProgress?'*':'');
   const link=(url,text)=>`<a class="srcl" href="${liveEscape(url)}" target="_blank" rel="noopener" data-src="1">${text} ${ic('link',11,2.2)}</a>`;
-  const summary=weeks.map((w,i)=>[wk(w),wk_(i).filter(c=>wZone(c,i)==='Exceptional').length,wk_(i).filter(c=>wZone(c,i)==='Target').length,below(i),w.inProgress?'In progress':zoneOf(i)]);
-  const clientRow=c=>[link(c.url,liveEscape(c.name)),liveEscape(c.volume)+(c.volumeSet?'':' (not set)')+(c.lowSince?' since '+c.lowSince:''),...c.weekly.map((n,i)=>wOn(c,i)?`${n} / ${c.weeklyAccepted[i]}`:'—'),`${c.weekly.reduce((s,x,i)=>s+(wOn(c,i)?x:0),0)} / ${c.weeklyAccepted.reduce((s,x,i)=>s+(wOn(c,i)?x:0),0)}`];
-  const monthRows=monthly.map(c=>[link(c.url,liveEscape(c.name)),c.volume+(c.lowSince?' since '+c.lowSince:''),`${c.monthly[monthPrev]||0} / ${c.monthlyAccepted[monthPrev]||0}`,monthPrev?mZone(c):'—',`${c.monthly[monthNow]||0} / ${c.monthlyAccepted[monthNow]||0}`]);
+  const summary=weeks.map((w,i)=>[wk(w),wk_(i).filter(c=>wZone(c,i)==='Outstanding').length,wk_(i).filter(c=>wZone(c,i)==='Exceptional').length,wk_(i).filter(c=>wZone(c,i)==='Target').length,below(i),w.inProgress?'In progress':lvl(zoneOf(i))]);
+  const clientRow=c=>[link(c.url,liveEscape(c.name)),liveEscape(c.volume)+(c.volumeSet?'':' (not set)')+(c.volume==='Normal'?(c.assignedOn?' · assigned '+liveEscape(c.assignedOn):' · not in assignment sheet'):''),...c.weekly.map((n,i)=>wOn(c,i)?`${n} / ${c.weeklyAccepted[i]}`:'—'),`${c.weekly.reduce((s,x,i)=>s+(wOn(c,i)?x:0),0)} / ${c.weeklyAccepted.reduce((s,x,i)=>s+(wOn(c,i)?x:0),0)}`];
   const allDeals=a.clients.flatMap(c=>c.deals.map(x=>({...x,client:c.name}))).sort((x,y)=>x.day<y.day?1:-1);
   const head=['Client','Volume',...weeks.map(wk),'Total'];
-  return wrap(`<p style="font-size:12.5px;color:var(--tx3);margin:4px 0 0">Normal volume clients, per week: Target = at least 1 accepted and at least 2 presented · Exceptional = 3 or more accepted · Below target = fewer than 2 presented or no accepted deal. Low volume clients, per month and only from the date in their Low volume since field (before that date the weekly rule applies; no date = monthly from the start): Target = at least 1 accepted and 2 presented · Exceptional = 2 or more accepted · Below target = 0 presented in 2 months. A client with no volume set is Normal. Cells show presented / accepted. * = week in progress.</p>
-    ${sheetTable(['Status','Deal Flow clients','Held to a weekly rule','Held to a monthly rule'],[[liveEscape(status),a.clients.length,weekly.length,monthly.length]])}
+  return wrap(`<p style="font-size:12.5px;color:var(--tx3);margin:4px 0 0">Each client is scored per week. Outstanding = more than 4 presented or more than 3 accepted · Exceptional = more than 2 presented or more than 2 accepted · Target = 2 presented or 1 accepted · Below target = anything under that. The person gets the lowest level among their clients. A client is scored from the Monday on or after the date it was assigned to this person (assignment sheet, Active tab); a week before that shows "—". A client that is not in the sheet is scored from the start of the range. Low and Medium volume clients are not scored. A client with no volume set is treated as Normal. Cells show presented / accepted. * = week in progress.</p>
+    ${sheetTable(['Status','Deal Flow clients','Scored (Normal volume)','Not scored (Low volume)'],[[lvl(status),a.clients.length,weekly.length,notScored]])}
     ${weekly.length?`<div style="margin-top:12px;font-size:13.5px;font-weight:620">Weekly clients</div>
-      ${sheetTable(['Week of','Clients Exceptional','Clients on Target','Clients below target','Zone'],summary)}
+      ${sheetTable(['Week of','Clients Outstanding','Clients Exceptional','Clients on Target','Clients below target','Zone'],summary)}
       ${sheetTable(head,weekly.map(clientRow))}`:''}
-    ${monthly.length?`<div style="margin-top:12px;font-size:13.5px;font-weight:620">Low volume clients (monthly rule)</div>
-      ${sheetTable(['Client','Volume','Presented / accepted in '+(monthPrev||'last full month'),'Result','So far in '+monthNow],monthRows)}`:''}
     <details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--tx2)">Deals presented (${allDeals.length})</summary>
       ${allDeals.length?sheetTable(['Deal (opens in Bitrix)','Client','Presented on','Accepted','Stage'],allDeals.map(x=>[link(x.url,'Deal #'+liveEscape(x.id)),liveEscape(x.client),x.day,x.accepted?'Yes':'No',liveEscape(String(x.stage).replace(/_/g,' ').toLowerCase())])):'<p style="font-size:13px;color:var(--tx2)">None in this range.</p>'}</details>`);
 }
@@ -3869,14 +3870,14 @@ function provDeals(person,days){
     const cells=days.map(day=>{const n=m.get(day)||0;if(n)return {s:'hit',tip:`${n} deal${n>1?'s':''} presented`};
       const away=leaveOn(person.bitrixId,day);if(away)return LEAVE(`On approved leave (${away}). Not scored.`);
       const wi=weekOf(day);
-      if(wi>=0&&c.weeklyOn[wi]&&!d.weeks[wi].inProgress&&(c.weekly[wi]<2||c.weeklyAccepted[wi]<1))return {s:'miss',tip:`Week finished with ${c.weekly[wi]} presented and ${c.weeklyAccepted[wi]} accepted (target: 2 presented, 1 accepted)`};
-      return NA(wi>=0&&c.weeklyOn[wi]?'No deal today, and the week is not over or already has a deal':'No deal today (this client is held to a monthly rule)');});
+      if(wi>=0&&c.weeklyOn[wi]&&!d.weeks[wi].inProgress&&(c.weekly[wi]<2&&c.weeklyAccepted[wi]<1))return {s:'miss',tip:`Week finished with ${c.weekly[wi]} presented and ${c.weeklyAccepted[wi]} accepted (target: 2 presented or 1 accepted)`};
+      return NA(wi>=0&&c.weeklyOn[wi]?'No deal today, and the week is not over or already has a deal':'No deal today (this client is not scored: Low volume, or not assigned to this person yet)');});
     const n=sumOf(days,x=>m.get(x)||0);
     return {label:c.name,url:c.url,sub:c.volume==='Normal'?(c.volumeSet?'Normal':'Normal (not set)'):c.volume,cells,tot:String(n),n};
   });
   let of=0,hit=0;
-  d.weeks.forEach((w,i)=>{if(w.inProgress||w.end<days[0]||w.start>days[days.length-1]||weekAway(person.bitrixId,w))return;a.clients.filter(c=>c.weeklyOn[i]).forEach(c=>{of++;if(c.weekly[i]>=2&&c.weeklyAccepted[i]>=1)hit++;});});
-  return {kpi:'Deals Presented per Client per Week',rule:'Every Normal volume client should have at least 2 deals presented and at least 1 accepted each week (Low volume: the same per month). A green square is a day a deal was presented. A red square is a working day in a finished week where the client missed the target. A dot is a day with no deal in a week that is not over or already met. The hit rate counts client-weeks that met the target.',rowHead:'Client',missText:'a finished week where this client had fewer than 2 presented or no accepted deal',naText:'no deal that day, but the week is not a miss',hitText:'a deal was presented that day',rows,totHead:'Deals presented',sums:[{h:'Clients',v:a.clients.length},{h:'Deals presented',v:sumOf(rows,r=>r.n)},{h:'Client-weeks at 0',v:of-hit}],hit,of};
+  d.weeks.forEach((w,i)=>{if(w.inProgress||w.end<days[0]||w.start>days[days.length-1]||weekAway(person.bitrixId,w))return;a.clients.filter(c=>c.weeklyOn[i]).forEach(c=>{of++;if(c.weekly[i]>=2||c.weeklyAccepted[i]>=1)hit++;});});
+  return {kpi:'Deals Presented per Client per Week',rule:'Every Normal volume client should have 2 deals presented or 1 accepted each week (Low volume clients are not scored). A green square is a day a deal was presented. A red square is a working day in a finished week where the client missed the target. A dot is a day with no deal in a week that is not over or already met. The hit rate counts client-weeks that met the target.',rowHead:'Client',missText:'a finished week where this client had fewer than 2 presented and no accepted deal',naText:'no deal that day, but the week is not a miss',hitText:'a deal was presented that day',rows,totHead:'Deals presented',sums:[{h:'Clients',v:a.clients.length},{h:'Deals presented',v:sumOf(rows,r=>r.n)},{h:'Client-weeks at 0',v:of-hit}],hit,of};
 }
 function provSellerCalls(person,days){
   const d=DATA.sellerCalls&&DATA.sellerCalls.data;const a=d&&d.coordinators.find(x=>x.bitrixId===person.bitrixId);if(!a)return null;
@@ -3958,9 +3959,9 @@ function provSourcing(person,days){
       if(d.weeks[wi].inProgress)return NA(`${own}. ${wtxt} so far. The week is not over, so it is not scored yet.`);
       return rateCell(w.advanced,w.transferred,`${own}. ${wtxt}. Scored on the whole week.`);});
     const t=sumOf(days,x=>(dy[x]||{}).transferred||0),adv=sumOf(days,x=>(dy[x]||{}).advanced||0);
-    return {label:a.name,cells,tot:`${adv} of ${t}`,t,adv};});
+    return {label:a.name,cells,tot:`${adv} of ${t}`,t,adv,member:a.member!==false};}).filter(r=>!/ \(no longer active\)$/.test(r.label)&&(r.member||r.t>0)); /* people dismissed in Bitrix are not listed; a person on another lead's team is listed only when they have deals in these dates */
   const t=sumOf(rows,r=>r.t),adv=sumOf(rows,r=>r.adv);
-  return {kpi:'Sourcing Quality',rule:'Of the deals an associate moved into valuation, the share that later reached Video Presentation. Exceptional above 80% · Target 65% or more. It is scored per week: every day with deals takes the colour of that associate’s whole week (green at 65% or more), and the week in progress is not scored yet. Deals still in valuation count as not yet advanced.',rowHead:'Associate',rows,totHead:'Reached Video Presentation',sums:[{h:'Moved to valuation',v:t},{h:'Reached Video Presentation',v:adv},{h:'Rate',v:t?Math.round(adv/t*1000)/10+'%':'—'}],hit:adv,of:t};
+  return {kpi:'Sourcing Quality',rule:'Of the deals an associate moved into valuation, the share that later reached Video Presentation. Exceptional above 80% · Target 65% or more. It is scored per week: every day with deals takes the colour of that associate’s whole week (green at 65% or more), and the week in progress is not scored yet. Deals still in valuation count as not yet advanced. People no longer active in Bitrix are not listed, but their deals still count in the lead’s score, so the Total row can be lower than the lead’s rate.',rowHead:'Associate',rows,totHead:'Reached Video Presentation',sums:[{h:'Moved to valuation',v:t},{h:'Reached Video Presentation',v:adv},{h:'Rate',v:t?Math.round(adv/t*1000)/10+'%':'—'}],hit:adv,of:t};
 }
 function provTeamHealth(person,days){
   const d=DATA.teamHealth&&DATA.teamHealth.data;if(!d||!d.dealManagers.some(x=>x.bitrixId===person.bitrixId))return null;
@@ -4141,7 +4142,7 @@ function liveBoard(){
       <tbody>${inRole.map(p=>{const m=models.get(p.id);const pc=m&&m.of?pct(m.hit,m.of):null;
         return `<tr class="rolerow ${sel&&p.id===sel.id?'on':''}" data-boardperson="${p.id}">
           <td class="cl"><div class="pnamecell"><div class="pav" style="width:30px;height:30px;font-size:10.5px">${liveEscape(p.i)}</div>
-            <div><div style="font-weight:620">${liveEscape(p.n)}</div><div style="font-size:11.5px;color:var(--tx3)">${liveEscape(p.team)}</div></div></div></td>
+            <div><div style="font-weight:620">${liveEscape(p.n)}${cmChip(p)}</div><div style="font-size:11.5px;color:var(--tx3)">${liveEscape(p.team)}</div></div></div></td>
           <td style="text-align:left">${bdg(boardStatusKey(p,rg.days))}</td>
           ${heads.map((h,i)=>`<td class="bsum">${m?liveEscape(String(m.sums[i]?m.sums[i].v:'—')):'—'}</td>`).join('')}
           <td>${pc==null?'<span style="color:var(--tx3)">—</span>':`<div style="display:flex;align-items:center;gap:8px"><div class="track" style="flex:1"><i class="${pc>=80?'':pc>=55?'w':'b'}" style="width:${pc}%"></i></div><b style="font-size:12px;width:34px">${pc}%</b></div>`}</td></tr>`+(sel&&p.id===sel.id?gridRow:'');}).join('')}</tbody></table></div></div>`;
@@ -4161,7 +4162,7 @@ function liveBoard(){
       <span class="it"><span class="bcell na">·</span> <b>Nothing to count</b> — ${m.naText||'not counted either way'}</span>
       ${m.rows.some(r=>r.cells.some(c=>c.s==='leave'))?`<span class="it"><span class="bcell leave">OOO</span> <b>On leave</b> — approved leave in the OOO Tracker, not scored</span>`:''}</div>
       <p style="font-size:12.5px;color:var(--tx3);margin:10px 0 0">${liveEscape(m.rule)}${weekly?' This range is longer than 24 working days, so each square is one week (the date shown is the Monday).':''}</p></div>
-    <div class="bwrap"><table class="bgrid"><thead><tr><th class="cl">${liveEscape(m.rowHead)}</th>${cols.map(colHead).join('')}<th class="sm">${liveEscape(m.totHead)}</th></tr></thead><tbody>
+    <div class="bwrap"><table class="bgrid bgin"><thead><tr><th class="cl">${liveEscape(m.rowHead)}</th>${cols.map(colHead).join('')}<th class="sm">${liveEscape(m.totHead)}</th></tr></thead><tbody>
       ${m.rows.map(r=>`<tr><td class="cl"><b style="font-weight:600">${r.url?`<a class="srcl" href="${liveEscape(r.url)}" target="_blank" rel="noopener" data-src="1">${liveEscape(r.label)} ${ic('link',11,2.2)}</a>`:liveEscape(r.label)}</b>${r.sub?`<div style="font-size:11px;color:var(--tx3)">${liveEscape(r.sub)}</div>`:''}</td>
         ${cols.map(c=>{const st=cellFor(r,c);const tip=weekly?`${r.label} — week of ${shortIso(c.label)}: ${st.tip}`:`${r.label} — ${longIso(c.label)}: ${st.tip}`;
           return `<td><span class="bcell ${st.s}" data-tip="${liveEscape(tip)}" data-hdr="${liveEscape(sel.n)}">${st.s==='hit'?'✓':st.s==='miss'?'✕':st.s==='leave'?'OOO':'·'}</span></td>`;}).join('')}
@@ -4223,10 +4224,225 @@ function liveScoreRow(person,opts={}){
   const kpiText=(person.scores||[]).length?(person.scores).map(x=>liveEscape(x.kpi)+': '+liveEscape(ST[x.key].l)+(x.key==='nodata'&&/\(/.test(x.text)?' '+liveEscape(x.text.replace(/^No Data\s*/,'')):'')).join(' · '):'No KPI result yet';
   return `<div class="prow s-${key}" data-person="${person.id}" style="cursor:pointer">
     <div class="pav">${liveEscape(person.i)}</div><div class="pmain">
-      <div class="pnm">${liveEscape(person.n)} ${bdg(key)}</div><div class="prole">${liveEscape(person.role)} · ${liveEscape(person.team)}</div>
+      <div class="pnm">${liveEscape(person.n)} ${bdg(key)}${cmChip(person)}</div><div class="prole">${liveEscape(person.role)} · ${liveEscape(person.team)}</div>
       <div class="pkpi">${opts.detail?detailText(person):kpiText}</div></div>
     <div class="pnum"><span class="v">${liveEscape(ST[key].l)}</span><span class="t">${real.length?(opts.dated?'for the picked dates':'latest full period'):'not scored'}</span></div></div>`;
 }
+/* ---- Comments in the person panel: Notes (shown only) and Review requests (Ops decides). Saved in the Comments tab of the admin sheet. ---- */
+function cmPeriods(){
+  const out=['Latest full period','Picked dates: '+winText()];
+  const t=new Date(TODAY);t.setDate(t.getDate()-((t.getDay()+6)%7));
+  for(let k=1;k<=6;k++){t.setDate(t.getDate()-7);out.push('Week of '+loiShortDay(iso(t)));}
+  return out;
+}
+function commentsCard(person,scores){
+  const kpis=['General',...new Set((scores||[]).map(x=>x.kpi))];
+  const opt=list=>list.map(x=>`<option>${liveEscape(x)}</option>`).join('');
+  const kindBox=S.admin?'':`<select id="cmKind" style="width:auto"><option value="note">Note (shown only)</option><option value="review">Review request (Ops decides)</option></select>`;
+  return `<div class="sec"><div class="card cp" id="cmCard" data-bid="${liveEscape(person.bitrixId)}">
+    <div style="font-size:15px;font-weight:620">Comments</div>
+    <p style="font-size:12.5px;color:var(--tx3);margin:4px 0 8px">A Note is shown only. A Review request goes to Ops, who approve or reject it. A decision does not change the score.</p>
+    <div id="cmList" style="margin:8px 0;font-size:13.5px;color:var(--tx2)">Loading comments…</div>
+    <div class="fld" style="display:grid;gap:8px;margin-top:10px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${kindBox}<select id="cmKpi" style="width:auto">${opt(kpis)}</select><select id="cmPeriod" style="width:auto">${opt(cmPeriods())}</select></div>
+      <textarea id="cmText" rows="3" maxlength="1000" placeholder="Write a comment about ${liveEscape(person.n)}"></textarea>
+      <div><button class="btn pri sm" id="cmSend">Post comment</button></div>
+    </div></div></div>`;
+}
+function cmBadge(status){
+  const st={Pending:['#FFF1CC','#8A5A00'],Approved:['#DFF3E6','#1E6B3A'],Rejected:['#FADCDC','#A32121'],Withdrawn:['#ECECEA','#5B5E62']}[status]||['#ECECEA','#5B5E62'];
+  return `<span style="background:${st[0]};color:${st[1]};border-radius:6px;padding:1px 8px;font-weight:620;font-size:11.5px">${liveEscape(status)}</span>`;
+}
+function cmRender(list){
+  if(!list.length)return 'No comments yet.';
+  return list.slice().reverse().map(c=>{
+    let when='';try{when=new Date(c.at).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){}
+    return `<div style="border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:7px;background:var(--panel)">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--tx3)"><b style="color:var(--tx)">${liveEscape(c.kind)}</b>${c.kind==='Review request'?cmBadge(c.status):''}<span>${liveEscape(c.kpi)} · ${liveEscape(c.period)}</span></div>
+      <div style="font-size:13.5px;color:var(--tx);margin:5px 0;white-space:pre-wrap">${liveEscape(c.text)}</div>
+      <div style="font-size:12px;color:var(--tx3)">${liveEscape(c.authorName||c.authorEmail)} · ${liveEscape(when)}${c.decidedBy?' · '+liveEscape(c.status)+' by '+liveEscape(c.decidedBy):''}</div>${cmActions(c)?`<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${cmActions(c)}</div>`:''}</div>`;}).join('');
+}
+function cmLoad(bid){
+  const box=document.getElementById('cmList');if(!box)return;
+  fetch('/api/comments?person='+encodeURIComponent(bid),{cache:'no-store'})
+    .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;})
+    .then(d=>{const card=document.getElementById('cmCard');if(!card||card.dataset.bid!==String(bid))return;box.innerHTML=cmRender(d.comments||[]);cmMarkKpis(d.comments||[]);})
+    .catch(e=>{box.textContent='Comments could not be loaded: '+e.message;});
+}
+function cmInit(person){
+  const send=document.getElementById('cmSend');if(!send)return;
+  send.onclick=()=>{
+    const text=document.getElementById('cmText').value.trim();
+    if(!text){toast('Write a comment first','warn');return;}
+    send.disabled=true;
+    fetch('/api/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      personId:person.bitrixId,kpi:document.getElementById('cmKpi').value,period:document.getElementById('cmPeriod').value,
+      kind:(document.getElementById('cmKind')||{}).value||'note',text})})
+      .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;})
+      .then(()=>{document.getElementById('cmText').value='';toast('Comment saved','check');cmLoad(person.bitrixId);})
+      .catch(e=>toast(e.message,'warn'))
+      .finally(()=>{send.disabled=false;});
+  };
+  cmLoad(person.bitrixId);
+}
+/* ---- Comments page (Daily view): every comment on the people you can see, with filters; Approve, Reject and Withdraw buttons ---- */
+const CMA={list:null,error:null,loading:false,filter:null,q:''};
+function cmaLoad(){
+  if(CMA.loading)return;
+  CMA.loading=true;
+  fetch('/api/comments/all',{cache:'no-store'})
+    .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;})
+    .then(d=>{CMA.list=d.comments||[];CMA.error=null;})
+    .catch(e=>{CMA.error=e.message;})
+    .finally(()=>{CMA.loading=false;renderNav();if(S.view==='reviewq')cmaDraw();});
+}
+function cmaPending(){return Object.values(CMF.pending).reduce((a,b)=>a+b,0);}
+function cmActions(c){
+  if(c.kind!=='Review request'||c.status!=='Pending')return '';
+  const mine=S.user&&String(c.authorEmail).toLowerCase()===String(S.user.email||'').toLowerCase();
+  const id=liveEscape(c.id);
+  return (S.admin?`<button class="btn pri sm" data-cm="approved" data-cmid="${id}">Approve</button> <button class="btn sm" data-cm="rejected" data-cmid="${id}">Reject</button>`:'')
+    +(mine?` <button class="btn sm" data-cm="withdraw" data-cmid="${id}">Withdraw</button>`:'');
+}
+const CMA_FILTERS=[['all','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected'],['withdrawn','Withdrawn'],['notes','Notes']];
+function cmaMatch(c,f){
+  if(f==='all')return c.status!=='Withdrawn';
+  if(f==='notes')return c.kind==='Note';
+  return c.status.toLowerCase()===f;
+}
+function cmaDraw(){
+  const rowsEl=document.getElementById('cmaRows'),chipsEl=document.getElementById('cmaChips');
+  if(!rowsEl||!chipsEl)return;
+  if(CMA.error){chipsEl.innerHTML='';rowsEl.innerHTML=`<div class="card cp">Could not load the comments: ${liveEscape(CMA.error)} <button class="btn sm" data-cmretry="1">Try again</button></div>`;return;}
+  if(CMA.list===null){chipsEl.innerHTML='';rowsEl.innerHTML='<div class="card cp">Loading…</div>';return;}
+  chipsEl.innerHTML=CMA_FILTERS.map(([k,label])=>{
+    const n=CMA.list.filter(c=>cmaMatch(c,k)).length;
+    return `<button class="btn sm ${CMA.filter===k?'pri':''}" data-cmf="${k}">${label} <b>${n}</b></button>`;}).join(' ');
+  const q=CMA.q.trim().toLowerCase();
+  const rows=CMA.list.filter(c=>cmaMatch(c,CMA.filter)&&(!q||(c.person+' '+c.text+' '+c.kpi+' '+c.authorName).toLowerCase().includes(q)));
+  if(!rows.length){rowsEl.innerHTML=liveNoData(CMA.list.length?'No comments match this filter.':'No comments yet.');return;}
+  rowsEl.innerHTML=`<div class="card" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Date</th><th>Person</th><th>KPI · period</th><th>Type</th><th>Author</th><th>Comment</th><th></th></tr></thead><tbody>${rows.map(c=>{
+    let when='';try{when=new Date(c.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){}
+    const type=liveEscape(c.kind)+(c.kind==='Review request'?' '+cmBadge(c.status)+(c.decidedBy&&c.status!=='Pending'?`<div style="font-size:11px;color:var(--tx3)">by ${liveEscape(c.decidedBy)}</div>`:''):'');
+    return `<tr><td style="white-space:nowrap">${liveEscape(when)}</td>
+      <td><a class="srcl" style="cursor:pointer" data-cmgo="${liveEscape(c.personId)}">${liveEscape(c.person||('Bitrix ID '+c.personId))}</a></td>
+      <td>${liveEscape(c.kpi)}<div style="font-size:11.5px;color:var(--tx3)">${liveEscape(c.period)}</div></td>
+      <td>${type}</td><td>${liveEscape(c.authorName||c.authorEmail)}</td>
+      <td><div data-cmx="1" title="Click to show the whole comment" style="max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer">${liveEscape(c.text)}</div></td>
+      <td style="white-space:nowrap">${cmActions(c)}</td></tr>`;}).join('')}</tbody></table></div>`;
+}
+function vReviewQueue(){
+  if(CMA.filter===null)CMA.filter=S.admin?'pending':'all';
+  if(CMA.list===null&&!CMA.loading&&!CMA.error)cmaLoad();
+  setTimeout(cmaDraw,0);
+  return `<div class="page"><div class="ph"><h1 class="pt">${ic('file',21,2)} Comments</h1>
+    <div class="ps">Every Note and Review request on the people you can see, newest first. ${S.admin?'Approve or reject Pending requests here. ':''}A decision is shown on the comment only and does not change any score. Withdrawn requests show only under the Withdrawn filter.</div></div>
+    <div class="sec"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><div id="cmaChips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+      <input id="cmaQ" placeholder="Search a person or words in a comment" value="${liveEscape(CMA.q)}" style="margin-left:auto;min-width:240px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"></div>
+      <div id="cmaRows"></div></div></div>`;
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='cmaQ'){CMA.q=e.target.value;cmaDraw();}});
+document.addEventListener('click',e=>{
+  const retry=e.target.closest&&e.target.closest('[data-cmretry]');
+  if(retry){CMA.error=null;cmaLoad();return;}
+  const chip=e.target.closest&&e.target.closest('[data-cmf]');
+  if(chip){CMA.filter=chip.dataset.cmf;cmaDraw();return;}
+  const x=e.target.closest&&e.target.closest('[data-cmx]');
+  if(x){const open=x.dataset.open==='1';x.dataset.open=open?'0':'1';x.style.whiteSpace=open?'nowrap':'pre-wrap';x.style.maxWidth=open?'360px':'520px';return;}
+  const b=e.target.closest&&e.target.closest('[data-cm]');if(!b)return;
+  const id=b.dataset.cmid,act=b.dataset.cm;b.disabled=true;
+  fetch('/api/comments/'+encodeURIComponent(id)+(act==='withdraw'?'/withdraw':'/decide'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(act==='withdraw'?{}:{decision:act})})
+    .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;})
+    .then(()=>{toast(act==='withdraw'?'Comment withdrawn':act==='approved'?'Request approved':'Request rejected','check');
+      const card=document.getElementById('cmCard');if(card)cmLoad(card.dataset.bid);
+      cmaLoad();cmFeedLoad();})
+    .catch(err=>{toast(err.message,'warn');b.disabled=false;});
+});
+setInterval(cmaLoad,60000);
+
+/* ---- Comment badges (Review pending on a person, status on a KPI row) and the bell ---- */
+const CMF={items:[],pending:{}};
+function cmSeenKey(){return 'kt.cm.seen.'+String((S.user&&S.user.email)||'').toLowerCase();}
+function cmSeen(){
+  try{
+    const raw=localStorage.getItem(cmSeenKey());
+    if(raw===null){localStorage.setItem(cmSeenKey(),String(Date.now()));return Date.now();} /* the first visit starts with nothing unread */
+    return Number(raw)||0;
+  }catch(e){return Date.now();}
+}
+function cmMarkSeen(){try{localStorage.setItem(cmSeenKey(),String(Date.now()));}catch(e){}}
+/* what is new for this user: other people's comments, and the decision on their own requests. Ops counts only new Review requests. */
+function cmNew(){
+  const seen=cmSeen(),me=String((S.user&&S.user.email)||'').toLowerCase(),out=new Map();
+  CMF.items.forEach(c=>{
+    const mine=String(c.authorEmail).toLowerCase()===me;
+    if(mine){if((c.status==='Approved'||c.status==='Rejected')&&c.decidedOn&&Date.parse(c.decidedOn)>seen)out.set(c.id,{why:c.status+' by '+c.decidedBy,count:true});}
+    else if(Date.parse(c.at)>seen)out.set(c.id,{why:c.kind==='Review request'?'New Review request':'New note',count:!S.admin||c.kind==='Review request'});
+  });
+  return out;
+}
+function cmBellRender(){
+  const n=[...cmNew().values()].filter(x=>x.count).length,el=document.getElementById('bellN');
+  if(!el)return;
+  el.textContent=n>9?'9+':String(n);el.style.display=n?'':'none';
+}
+function cmChip(person){
+  const n=CMF.pending[person.bitrixId];
+  return n?`<span style="background:#FFF1CC;color:#8A5A00;border-radius:6px;padding:1px 7px;font-weight:620;font-size:11px;margin-left:6px" title="${n} Review request${n>1?'s':''} waiting for Ops">Review pending</span>`:'';
+}
+function cmMarkKpis(list){
+  document.querySelectorAll('.cmk').forEach(el=>{
+    const kpi=el.dataset.cmk,mine=(list||[]).filter(c=>c.kpi===kpi&&c.status!=='Withdrawn');
+    const reviews=mine.filter(c=>c.kind==='Review request'),notes=mine.filter(c=>c.kind==='Note').length;
+    const last=reviews.length?reviews[reviews.length-1]:null;
+    el.innerHTML=(last?' '+cmBadge(last.status):'')+(notes?` <span style="font-size:11.5px;color:var(--tx3)">${notes} note${notes>1?'s':''}</span>`:'');
+  });
+}
+function cmFeedLoad(){
+  fetch('/api/comments/feed',{cache:'no-store'})
+    .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;})
+    .then(d=>{
+      const before=JSON.stringify(CMF.pending);
+      CMF.items=d.items||[];CMF.pending=d.pending||{};
+      cmBellRender();
+      const drawer=document.getElementById('dw');
+      if(before!==JSON.stringify(CMF.pending)&&!(drawer&&drawer.classList.contains('on')))render();
+    }).catch(()=>{});
+}
+function cmBellToggle(){
+  let pop=document.getElementById('cmBell');
+  if(pop&&pop.style.display!=='none'){pop.style.display='none';return;}
+  const fresh=cmNew();
+  if(!pop){pop=document.createElement('div');pop.id='cmBell';document.body.appendChild(pop);}
+  pop.style.cssText='position:fixed;top:54px;right:64px;width:390px;max-width:92vw;max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh2);z-index:160;padding:6px';
+  const rows=CMF.items.slice(0,15).map(c=>{
+    const f=fresh.get(c.id);
+    let when='';try{when=new Date(c.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){}
+    return `<div data-cmgo="${liveEscape(c.personId)}" style="padding:9px 10px;border-radius:8px;cursor:pointer;${f?'background:var(--hover)':''}">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--tx3)">${f?'<span style="width:7px;height:7px;border-radius:50%;background:#D9483B;display:inline-block"></span>':''}<b style="color:var(--tx)">${liveEscape(c.person||('Bitrix ID '+c.personId))}</b>${c.kind==='Review request'?cmBadge(c.status):''}<span>${liveEscape(c.kpi)}</span></div>
+      <div style="font-size:13px;margin:3px 0;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${liveEscape(c.text)}</div>
+      <div style="font-size:11.5px;color:var(--tx3)">${f?liveEscape(f.why)+' · ':''}${liveEscape(c.authorName||c.authorEmail)} · ${liveEscape(when)}</div></div>`;}).join('');
+  pop.innerHTML=`<div style="padding:8px 10px;font-size:13.5px;font-weight:650">Comments</div>${rows||'<div style="padding:10px;font-size:13px;color:var(--tx2)">No comments yet.</div>'}`;
+  pop.style.display='';
+  cmMarkSeen();cmBellRender();
+}
+function cmInitBell(){
+  const btn=document.getElementById('bellBtn');if(!btn)return;
+  btn.innerHTML=ic('bell',17,1.9)+'<span id="bellN" style="display:none;position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;border-radius:8px;background:#D9483B;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;padding:0 3px"></span>';
+  btn.onclick=cmBellToggle;
+}
+document.addEventListener('click',e=>{
+  const go=e.target.closest&&e.target.closest('[data-cmgo]');
+  const pop=document.getElementById('cmBell');
+  if(go){
+    const p=PEOPLE.find(x=>String(x.bitrixId)===String(go.dataset.cmgo));
+    if(pop)pop.style.display='none';
+    if(p)openLivePerson(p.id);else toast('This person is not in the current view','info');
+    return;
+  }
+  if(pop&&pop.style.display!=='none'&&!pop.contains(e.target)&&!(e.target.closest&&e.target.closest('#bellBtn')))pop.style.display='none';
+});
+setInterval(cmFeedLoad,60000);
 function openLivePerson(id){
   const person=PEOPLE.find(entry=>entry.id===id);if(!person)return;
   S.openPerson=id;
@@ -4236,7 +4452,7 @@ function openLivePerson(id){
   const key=headlineKey(scores);
   const headline=scores.length
     ?`<div class="sec"><div class="card cp"><div style="font-size:15px;font-weight:620">KPI score: ${liveEscape(ST[key].l)}</div>
-      ${sheetTable(['KPI','Result','Basis'],scores.map(x=>[liveEscape(x.kpi),bdg(x.key),liveEscape(x.text)]))}
+      ${sheetTable(['KPI','Result','Basis'],scores.map(x=>[liveEscape(x.kpi)+`<span class="cmk" data-cmk="${liveEscape(x.kpi)}"></span>`,bdg(x.key),liveEscape(x.text)]))}
       <p style="font-size:12.5px;color:var(--tx3);margin:10px 0 0">The score is the result for the latest full period of each KPI, using the rules shown on each card below${scores.length>1?'; with more than one KPI, the lowest result sets the badge':''}. "No Data" means there is nothing to score yet, such as an unfinished period or no activity. ${liveEscape(winText())}.</p>
       <p style="font-size:13.5px;color:var(--tx2)">Bitrix contractor ID: ${liveEscape(person.bitrixId)} · ${liveEscape(person.bitrixTitle||'(title not set)')}</p></div></div>`
     :`<div class="sec"><div class="card cp"><div style="font-size:15px;font-weight:620">KPI score: No Data</div>
@@ -4247,13 +4463,14 @@ function openLivePerson(id){
   document.getElementById('dw').innerHTML=`<div class="dwh"><button class="tbtn dwx" id="dwx">${ic('x',17,2.2)}</button>
     <div style="display:flex;align-items:center;gap:13px"><div class="pav">${liveEscape(person.i)}</div><div><div style="font-size:19px;font-weight:680">${liveEscape(person.n)}</div>
       <div style="font-size:13.5px;color:var(--tx2)">${liveEscape(person.role)} · ${liveEscape(person.team)}</div></div></div><div style="margin-top:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${bdg(key)}<span class="tag a" data-tip="Everything on this page covers this window only. Change it with the quarter picker at the top." data-hdr="Window">${liveEscape(winText())}${slowStillLoading()?' · still loading':''}</span></div></div>
-    <div class="dwb">${headline}${cards}</div>`;
+    <div class="dwb">${headline}${commentsCard(person,scores)}${cards}</div>`;
+  cmInit(person);
   document.getElementById('dw').classList.add('on');document.getElementById('scrim').classList.add('on');
 }
 
 /* ===================== ROUTER ===================== */
 const VIEWS={overview:vLiveOverview,attention:vLiveAttention,bonus:vLiveBonus,warnings:vLiveWarnings,guide:vLiveGuide,
-  people:vLivePeople,pipeline:vLivePipeline,kpicheck:vKpiCheck,reports:vLiveReports,status:vLiveStatus,admin:vAdmin};
+  people:vLivePeople,pipeline:vLivePipeline,kpicheck:vKpiCheck,reports:vLiveReports,status:vLiveStatus,admin:vAdmin,reviewq:vReviewQueue};
 function render(){
   if((S.view==='admin'||S.view==='kpicheck')&&!S.admin)S.view='overview';
   document.getElementById('content').innerHTML=(VIEWS[S.view]||vOverview)();
@@ -4813,6 +5030,8 @@ function boot(){
   if(!restoreCache())bootLoadStart();
   render();
   loadSnapshot();
+  cmaLoad();
+  cmInitBell();cmFeedLoad();
 }
 /* the server only serves this page after login; it tells us which password was used */
 fetch('/api/session',{cache:'no-store'})

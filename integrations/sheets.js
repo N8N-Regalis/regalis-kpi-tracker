@@ -9,7 +9,8 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SHEET_MIME = 'application/vnd.google-apps.spreadsheet';
 
-let tokenCache = null;
+const WRITE_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+const tokenCache = {};
 
 function serviceAccount() {
   /* hosted: the whole key JSON can be set as GOOGLE_SERVICE_ACCOUNT_JSON instead of a file */
@@ -34,11 +35,12 @@ function fileId(override) {
 
 const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-async function accessToken() {
-  if (tokenCache && tokenCache.expires > Date.now() + 60_000) return tokenCache.value;
+async function accessToken(scope = SCOPE) {
+  const cached = tokenCache[scope];
+  if (cached && cached.expires > Date.now() + 60_000) return cached.value;
   const key = serviceAccount();
   const now = Math.floor(Date.now() / 1000);
-  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: key.client_email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600 })}`;
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: key.client_email, scope, aud: TOKEN_URL, iat: now, exp: now + 3600 })}`;
   const signature = crypto.sign('RSA-SHA256', Buffer.from(unsigned), key.private_key).toString('base64url');
   const response = await fetch(TOKEN_URL, {
     method: 'POST',
@@ -48,8 +50,8 @@ async function accessToken() {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.access_token) throw new Error(data.error ? `${data.error}${data.error_description ? ` (${data.error_description})` : ''}` : 'Google sign-in failed');
-  tokenCache = { value: data.access_token, expires: Date.now() + data.expires_in * 1000 };
-  return tokenCache.value;
+  tokenCache[scope] = { value: data.access_token, expires: Date.now() + data.expires_in * 1000 };
+  return tokenCache[scope].value;
 }
 
 async function drive(pathAndQuery, id) {
@@ -89,4 +91,20 @@ async function connectionTest() {
   return { connected: true, file: meta.name, modifiedTime: meta.modifiedTime, serviceAccount: serviceAccount().client_email };
 }
 
-module.exports = { connectionTest, getWorkbook, loadCached };
+/* Google Sheets API (read and write). Used only for the Comments tab of the admin sheet; every other sheet stays read-only. */
+async function sheetsApi(method, pathAndQuery, body, id) {
+  const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${fileId(id)}${pathAndQuery}`, {
+    method,
+    headers: { Authorization: `Bearer ${await accessToken(WRITE_SCOPE)}`, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(30_000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`Google Sheets request failed (${data.error?.status || response.status})`);
+  return data;
+}
+const readRows = async (id, tab) => (await sheetsApi('GET', `/values/${encodeURIComponent(tab)}!A:J`, null, id)).values || [];
+const appendRow = (id, tab, values) => sheetsApi('POST', `/values/${encodeURIComponent(tab)}!A:J:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { values: [values] }, id);
+const updateRow = (id, tab, rowNumber, values) => sheetsApi('PUT', `/values/${encodeURIComponent(`${tab}!A${rowNumber}:J${rowNumber}`)}?valueInputOption=RAW`, { values: [values] }, id);
+
+module.exports = { connectionTest, getWorkbook, loadCached, readRows, appendRow, updateRow };

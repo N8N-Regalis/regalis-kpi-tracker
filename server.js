@@ -119,6 +119,48 @@ app.use(async (req, res, next) => {
 
 app.get('/api/session', (req, res) => res.json({ role: req.role, name: req.user.name, email: req.user.email, position: req.user.position, department: req.user.department, title: req.user.title }));
 
+/* ---- Comments on a person's KPIs (Notes and Review requests). Only people in the signed-in user's scope; saved in the Comments tab of the admin sheet. ---- */
+const comments = require('./integrations/comments');
+const inScope = (userScope, personId) => userScope.all || userScope.ids.has(String(personId));
+app.use('/api/comments', express.json({ limit: '20kb' }));
+app.get('/api/comments', async (req, res) => {
+  const person = String(req.query.person || '');
+  if (!/^\d+$/.test(person)) return res.status(400).json({ error: 'person is required' });
+  if (!inScope(req.scope, person)) return res.status(403).json({ error: 'Not available for your access level' });
+  try { res.json({ comments: await comments.forPerson(person) }); } catch (error) { res.status(502).json({ error: error.message }); }
+});
+const commentId = /^C-[A-Z0-9]+$/;
+app.get('/api/comments/all', async (req, res) => {
+  try { res.json({ comments: await comments.allFor(personId => inScope(req.scope, personId)) }); } catch (error) { res.status(502).json({ error: error.message }); }
+});
+app.get('/api/comments/feed', async (req, res) => {
+  try { res.json(await comments.feed(personId => inScope(req.scope, personId))); } catch (error) { res.status(502).json({ error: error.message }); }
+});
+app.get('/api/comments/queue', async (req, res) => {
+  if (req.role !== 'admin') return res.status(403).json({ error: 'Not available for your access level' });
+  try { res.json({ comments: await comments.queue() }); } catch (error) { res.status(502).json({ error: error.message }); }
+});
+app.post('/api/comments/:id/decide', async (req, res) => {
+  if (req.role !== 'admin') return res.status(403).json({ error: 'Only Ops can decide a Review request' });
+  if (!commentId.test(req.params.id)) return res.status(400).json({ error: 'Bad comment id' });
+  try { res.json({ comment: await comments.decide({ id: req.params.id, decision: (req.body || {}).decision, user: req.user }) }); } catch (error) { res.status(error.status || 502).json({ error: error.message }); }
+});
+app.post('/api/comments/:id/withdraw', async (req, res) => {
+  if (!commentId.test(req.params.id)) return res.status(400).json({ error: 'Bad comment id' });
+  try { res.json({ comment: await comments.withdraw({ id: req.params.id, user: req.user }) }); } catch (error) { res.status(error.status || 502).json({ error: error.message }); }
+});
+app.post('/api/comments', async (req, res) => {
+  const { personId, kpi, period, kind, text } = req.body || {};
+  if (!/^\d+$/.test(String(personId || ''))) return res.status(400).json({ error: 'personId is required' });
+  if (!inScope(req.scope, personId)) return res.status(403).json({ error: 'Not available for your access level' });
+  try {
+    let personName = '';
+    try { personName = ((await bitrix.loadCached('users', bitrix.getUsers)).data.find(user => String(user.id) === String(personId)) || {}).name || ''; } catch { /* the id is still saved */ }
+    const comment = await comments.add({ user: req.user, isOps: req.role === 'admin', personId, personName, kpi, period, kind, text });
+    res.status(201).json({ comment });
+  } catch (error) { res.status(error.status || 502).json({ error: error.message }); }
+});
+
 /* a KPI request can ask for another counting window, for example one quarter: ?qfrom=2026-10-01&qto=2026-12-31 */
 app.use('/api/kpi', (req, res, next) => {
   const { qfrom, qto } = req.query;

@@ -146,4 +146,4 @@ async function finish(req, res) {
   }
 }
 
-module.exports = { configured, start, finish, findPerson, accessList, directory, scopeFor };
+module.exports = { configured, start, finish, findPerson, accessList, directory, scopeFor, sheetId };

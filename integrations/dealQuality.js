@@ -120,7 +120,7 @@ async function calculate({ from, to }) {
     const lead = leadFor(user[TEAM_LEADER_FIELD]);
     if (!lead) { if (associate && user.ACTIVE) unmappedAssociates.push(fullName(user)); continue; }
     currentLead.set(String(user.ID), lead);
-    if (associate && user.ACTIVE) rowFor(lead, String(user.ID));
+    if (associate && user.ACTIVE) rowFor(lead, String(user.ID)).member = true; /* on this lead's team by profile */
   }
   /* a deal counts for the lead in its Previous Team Lead field when filled, otherwise for the owner's current lead */
   let notUnderALead = 0, viaPreviousLead = 0;
@@ -149,7 +149,7 @@ async function calculate({ from, to }) {
       weekly: weeks.map((week, index) => sourcingRates(sum(associates.map(a => a.weekly[index])))),
       total: sourcingRates(sum(associates.map(a => a.total))),
       daily: mergeDaily(associates.map(a => a.daily)),
-      associates: associates.map(a => ({ bitrixId: a.bitrixId, name: a.name, weekly: a.weekly.map(sourcingRates), total: sourcingRates(a.total), daily: a.daily }))
+      associates: associates.map(a => ({ bitrixId: a.bitrixId, name: a.name, member: Boolean(a.member), weekly: a.weekly.map(sourcingRates), total: sourcingRates(a.total), daily: a.daily }))
         .sort((x, y) => x.name.localeCompare(y.name))
     };
   });

@@ -1,4 +1,5 @@
 const bitrix = require('./bitrix');
+const sheets = require('./sheets');
 const { reportToday } = require('./config');
 const { TIME_ZONE, etDay, mondayOf, addDays, listPaged, listItems, chunk, fullName, historyFor, entriesInto, weeksBetween, resolveRange } = require('./crmHistory');
 
@@ -6,9 +7,8 @@ const { TIME_ZONE, etDay, mondayOf, addDays, listPaged, listItems, chunk, fullNa
    Presented = a deal with a Presented Date in the period (ET calendar date). Accepted = a presented deal that moved straight from
    Video Presentation to Broker Intro Call, Seller Call, IOI Stage or LOI Stage (no Presented Date = counted on the move day).
    Deals axed with the reason "Auto-axed" are not client rejections and are not counted as presented.
-   Normal or not set (weekly): Target = at least 1 accepted and at least 2 presented per week, Exceptional = 3+ accepted, otherwise below target.
-   Low (monthly; Medium is treated as Low, there is no Medium rule any more): Target = 1+ accepted and 2+ presented per month, Exceptional = 2+ accepted,
-   Below target = 0 presented in 2 months. Credited to the client's Responsible person if that person is an M&A Associate.
+   Rule updated 2026-12-09, per client per week, Normal or not set only (Low and Medium volume clients are not scored): Outstanding = over 4 presented or over 3 accepted,
+   Exceptional = over 2 presented or over 2 accepted, Target = 2 presented or 1 accepted, Below target = anything under. Credited to the client's Responsible person if that person is an M&A Associate.
    Clients counted: contacts whose Client's Status is "Deal Flow". */
 const FROM_STAGE = 'DEAL_PRESENTATION';
 const TO_STAGES = ['INTRO_CALL', 'SELLER_CALL', 'IOI_STAGE', 'NEGOTIATION'];
@@ -25,6 +25,26 @@ const MAX_WEEKS = 60;
 const HISTORY_LOOKBACK_DAYS = 120;
 const associateTitle = /^m&a associate$/i;
 
+/* Assignment sheet (tab "Active"): Clients | Associate | Assigned Date. Used only for the date the current associate got the client:
+   a client is scored from the Monday on or after that date. A client not in the sheet is scored from the start of the range. */
+const ASSIGNMENT_SHEET_ID = process.env.GOOGLE_ASSIGNMENT_SHEET_ID?.trim() || '1s1XMQzTK5ASJ1a5JqBMUgFJE9rgK8hAVbdk7BcEIrjE';
+const nameKey = name => String(name || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+async function assignmentDates() {
+  const dates = new Map();
+  try {
+    const rows = (await sheets.getWorkbook(ASSIGNMENT_SHEET_ID)).tabs.Active || [];
+    const head = rows.findIndex(row => String(row[0] || '').trim().toLowerCase() === 'clients');
+    for (const row of rows.slice(head + 1)) {
+      const key = nameKey(row[0]), date = String(row[2] || '').slice(0, 10);
+      if (key && /^\d{4}-\d{2}-\d{2}$/.test(date) && (!dates.has(key) || date > dates.get(key))) dates.set(key, date);
+    }
+    return { dates, error: head < 0 ? 'The Active tab has no "Clients" header row' : null };
+  } catch (error) {
+    return { dates, error: error.message };
+  }
+}
+const mondayOnOrAfter = day => (mondayOf(day) === day ? day : addDays(mondayOf(day), 7));
+
 async function calculate({ from: rangeFrom, to }) {
   /* a week is counted whole: the week that contains the first counted day starts on its Monday */
   const from = mondayOf(rangeFrom);
@@ -36,6 +56,7 @@ async function calculate({ from: rangeFrom, to }) {
   const optionName = field => new Map((contactFields.result?.[field]?.items || []).map(item => [String(item.ID), item.VALUE]));
   const statusName = optionName(STATUS_FIELD), volumeName = optionName(VOLUME_FIELD);
 
+  const assignment = await assignmentDates();
   const contacts = await listPaged('crm.contact.list', { select: ['ID', 'NAME', 'LAST_NAME', 'ASSIGNED_BY_ID', STATUS_FIELD, VOLUME_FIELD, LOW_SINCE_FIELD] }, listItems);
   const clients = new Map();
   let notAssociate = 0;
@@ -48,6 +69,8 @@ async function calculate({ from: rangeFrom, to }) {
       volume: volume === 'Low' || volume === 'Medium' ? 'Low' : 'Normal', volumeSet: Boolean(volume), deals: [] };
     const since = String(contact[LOW_SINCE_FIELD] || '').slice(0, 10);
     client.lowSince = client.volume === 'Low' && /^\d{4}-\d{2}-\d{2}$/.test(since) ? since : null; /* Low with no date = Low for the whole window */
+    client.assignedOn = assignment.dates.get(nameKey(client.name)) || null;
+    client.scoredFrom = client.assignedOn ? mondayOnOrAfter(client.assignedOn) : null;
     clients.set(client.id, client);
     associate.clients.push(client);
   }
@@ -101,9 +124,9 @@ async function calculate({ from: rangeFrom, to }) {
     name: associate.name,
     clients: associate.clients.sort((a, b) => a.name.localeCompare(b.name)).map(client => ({
       id: client.id, name: client.name, volume: client.volume, volumeSet: client.volumeSet, url: `${portal}/crm/contact/details/${client.id}/`,
-      lowSince: client.lowSince,
-      /* the weekly rule applies to weeks that ended before the client became Low; the monthly rule to months from the one it became Low, counting deals from that date */
-      weeklyOn: weeks.map(week => client.volume === 'Normal' || Boolean(client.lowSince && addDays(week.start, 6) < client.lowSince)),
+      lowSince: client.lowSince, assignedOn: client.assignedOn, scoredFrom: client.scoredFrom,
+      /* only Normal volume clients are scored (weekly), from the week after the assigned date; Low volume clients are listed but not scored */
+      weeklyOn: weeks.map(week => client.volume === 'Normal' && (!client.scoredFrom || week.start >= client.scoredFrom)),
       monthlyOn: Object.fromEntries(months.map(month => [month, client.volume === 'Low' && (!client.lowSince || month >= client.lowSince.slice(0, 7))])),
       weekly: weeks.map(week => client.deals.filter(deal => deal.week === week.start).length),
       weeklyAccepted: weeks.map(week => client.deals.filter(deal => deal.week === week.start && deal.accepted).length),
@@ -115,11 +138,12 @@ async function calculate({ from: rangeFrom, to }) {
 
   return {
     range: { from: rangeFrom, to }, timezone: TIME_ZONE, weeks, months, associates: rows, provisional: true,
-    totals: { clients: clients.size, associates: rows.length, dealsPresented: presentedDeals.length, autoAxedNotCounted: autoAxed, dealsNotMatchedToAClient: unmatched, dealFlowClientsWithoutAnAssociate: notAssociate },
+    assignmentSheetError: assignment.error,
+    totals: { clientsNotInAssignmentSheet: [...clients.values()].filter(client => !client.assignedOn).length, clients: clients.size, associates: rows.length, dealsPresented: presentedDeals.length, autoAxedNotCounted: autoAxed, dealsNotMatchedToAClient: unmatched, dealFlowClientsWithoutAnAssociate: notAssociate },
     notes: [
       'A deal is presented when it has a Presented Date, counted in the week (or month) of that date. It is accepted when it also moved straight from Video Presentation to Broker Intro Call, Seller Call, IOI Stage or LOI Stage (a deal with no Presented Date is counted on the day it moved). Each deal is counted once. Deals axed with the reason Auto-axed are not counted.',
       "Clients counted: Client's Status is Deal Flow and the Responsible person is an active M&A Associate.",
-      'Normal volume (and any client with no volume set), per week: Target = at least 1 accepted and at least 2 presented; Exceptional = 3 or more accepted; Below target = fewer than 2 presented or no accepted deal. Low volume, per month and only from the "Low volume since" date of the client (weekly rule before it; no date = Low from the start): Target = at least 1 accepted and 2 presented; Exceptional = 2 or more accepted; Below target = 0 presented in 2 months.'
+      'Per client, per week (Normal volume and any client with no volume set; Low and Medium volume clients are not scored): Outstanding = more than 4 presented or more than 3 accepted; Exceptional = more than 2 presented or more than 2 accepted; Target = 2 presented or 1 accepted; Below target = anything under that. The person gets the lowest level among their clients. A client is scored from the Monday on or after its Assigned Date in the assignment sheet (Active tab); a client not in that sheet is scored from the start of the range.'
     ]
   };
 }
