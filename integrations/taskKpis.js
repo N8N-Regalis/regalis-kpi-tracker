@@ -15,6 +15,7 @@ const DAY = 86_400_000;
 const DEFAULT_WEEKS = 8;
 const MAX_WEEKS = 60;
 const WINDOW_BUSINESS_DAYS = 2;
+const EXCEPTIONAL_BUSINESS_DAYS = 1;
 
 const DEFS = [
   { id: 'automation_tasks', name: 'Automation Tasks On Time', role: 'Assistant Operations Manager (Automations)', title: /^assistant operations manager \(automations\)$/i, group: 5, kind: 'onTime' },
@@ -43,6 +44,17 @@ function businessDays(from, to, off) {
     if (isWorkingDay(day) && !(off && off(day))) n++;
   }
   return n;
+}
+
+/* Daily Tasks Completed: a task is judged against the later of the normal window and its current deadline, whoever set it,
+   so a manager moving a deadline or setting a long one never costs the associate. `fast` = inside the exceptional window.
+   `extended` = the deadline is what kept it inside the window (kept in the data so a bonus review can see why). */
+function judgeDaily({ start, closedDay, deadlineDay, today, off }) {
+  const end = closedDay || today;
+  const elapsed = businessDays(start, end, off); /* leave days do not count toward the window */
+  const byDeadline = Boolean(deadlineDay) && end <= deadlineDay;
+  const inWindow = elapsed <= WINDOW_BUSINESS_DAYS || byDeadline;
+  return { state: !inWindow ? 'carried' : closedDay ? 'within' : 'open', fast: elapsed <= EXCEPTIONAL_BUSINESS_DAYS || byDeadline, extended: byDeadline && elapsed > EXCEPTIONAL_BUSINESS_DAYS };
 }
 
 async function listAll(method, params, key) {
@@ -92,7 +104,7 @@ function summarise(kind, bucket) {
 }
 
 const emptyBucket = kind => kind === 'onTime' ? { due: 0, onTime: 0, ahead: 0, late: 0, openOverdue: 0, aheadHoursSum: 0, aheadN: 0 }
-  : kind === 'daily' ? { assigned: 0, within: 0, sameDay: 0, carried: 0, carriedWithComments: 0, open: 0, openToday: 0 } : { days: [] };
+  : kind === 'daily' ? { assigned: 0, within: 0, sameDay: 0, carried: 0, carriedWithComments: 0, open: 0, openToday: 0, extended: 0 } : { days: [] };
 
 const bump = (buckets, field, n = 1) => buckets.forEach(bucket => { bucket[field] += n; });
 
@@ -126,18 +138,19 @@ function addTask(kind, task, bucketsFor, range, today, now, flag, off) {
     if (created < range.from || created > range.to) return;
     if (off && off(created)) return; /* created while on approved leave: not scored */
     const buckets = bucketsFor(created);
-    const elapsed = businessDays(created, closed ? etDay(closed) : today, off); /* leave days do not count toward the window */
+    const { state, fast, extended } = judgeDaily({ start: created, closedDay: closed ? etDay(closed) : null, deadlineDay: task.deadline ? etDay(task.deadline) : null, today, off });
     bump(buckets, 'assigned');
-    if (closed && elapsed <= WINDOW_BUSINESS_DAYS) {
+    if (extended && state !== 'carried') bump(buckets, 'extended');
+    if (state === 'within') {
       bump(buckets, 'within');
-      if (elapsed === 0) bump(buckets, 'sameDay');
-    } else if (elapsed > WINDOW_BUSINESS_DAYS) {
+      if (fast) bump(buckets, 'sameDay');
+    } else if (state === 'carried') {
       bump(buckets, 'carried');
       if (Number(task.commentsCount) > 0) bump(buckets, 'carriedWithComments');
       flag(task, 'Carried over', null);
     } else {
       bump(buckets, 'open');
-      if (elapsed === 0) bump(buckets, 'openToday');
+      if (fast) bump(buckets, 'openToday');
     }
   } else if (closed) {
     const day = etDay(closed);
@@ -224,4 +237,4 @@ async function taskKpis({ from, to, force }) {
   return { ...result.data, cached: result.cached, stale: result.stale, cacheError: result.error || null };
 }
 
-module.exports = { taskKpis };
+module.exports = { taskKpis, _test: { judgeDaily, businessDays } };
