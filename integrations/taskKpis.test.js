@@ -90,3 +90,62 @@ test('grant day: the earliest grant wins', () => {
 test('grant day: no history, no answer', () => {
   assert.equal(grantDayFromHistory([], '215'), null);
 });
+
+/* Wiring: grantStarts looks up Bitrix history, addTask scores the task on the day the person got it. */
+const bitrix = require('./bitrix');
+const { grantStarts, addTask } = _test;
+const withHistory = async (list, run) => {
+  const real = bitrix.call; let calls = 0;
+  bitrix.call = async () => { calls++; if (list instanceof Error) throw list; return { result: { list } }; };
+  try { return await run(() => calls); } finally { bitrix.call = real; }
+};
+const added = (day) => [{ field: 'ACCOMPLICES', value: { from: '', to: '215' }, createdDate: `${day}T10:00:00-05:00` }];
+const mk = (over = {}) => ({ id: '1', status: '5', createdDate: '2026-11-16T10:00:00-05:00', closedDate: '2026-11-18T10:00:00-05:00', deadline: null, commentsCount: null, ...over });
+
+test('late-added person on a task that is within but not fast: the clock starts when they were added', async () => {
+  await withHistory(added('2026-11-17'), async () => {
+    const starts = await grantStarts([mk()], '215', '2026-11-20');
+    assert.equal(starts.get('1'), '2026-11-17');
+  });
+});
+
+test('a task already within the exceptional window needs no history lookup', async () => {
+  await withHistory(added('2026-11-17'), async calls => {
+    const starts = await grantStarts([mk({ closedDate: '2026-11-17T10:00:00-05:00' })], '215', '2026-11-20');
+    assert.equal(starts.size, 0);
+    assert.equal(calls(), 0);
+  });
+});
+
+test('person added after the task closed: start is clamped to the closed day', async () => {
+  await withHistory(added('2026-11-25'), async () => {
+    const starts = await grantStarts([mk({ closedDate: '2026-11-23T10:00:00-05:00' })], '215', '2026-11-30');
+    assert.equal(starts.get('1'), '2026-11-23');
+  });
+});
+
+test('history unreadable: no override, nothing thrown', async () => {
+  await withHistory(new Error('rate limited'), async () => {
+    const starts = await grantStarts([mk({ closedDate: '2026-11-23T10:00:00-05:00' })], '215', '2026-11-30');
+    assert.equal(starts.size, 0);
+  });
+});
+
+test('deleted and deferred tasks are never looked up', async () => {
+  await withHistory(added('2026-11-17'), async calls => {
+    await grantStarts([mk({ status: '6' }), mk({ id: '2', status: '7' })], '215', '2026-11-20');
+    assert.equal(calls(), 0);
+  });
+});
+
+test('addTask scores a late-added task on the day the person got it, and checks leave on that day', () => {
+  const seen = [];
+  const bucketsFor = day => { const b = { assigned: 0, within: 0, sameDay: 0, carried: 0, carriedWithComments: 0, open: 0, openToday: 0, extended: 0 }; seen.push([day, b]); return [b]; };
+  const range = { from: '2026-11-01', to: '2026-11-30' };
+  const task = mk({ closedDate: '2026-11-23T10:00:00-05:00' });
+  const off = day => day === '2026-11-16'; /* on leave the day it was created, not the day they got it */
+  addTask('daily', task, bucketsFor, range, '2026-11-30', new Date('2026-11-30T12:00:00Z'), () => {}, off, '2026-11-23');
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0][0], '2026-11-23');
+  assert.deepEqual([seen[0][1].assigned, seen[0][1].within, seen[0][1].sameDay, seen[0][1].carried], [1, 1, 1, 0]);
+});

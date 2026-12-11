@@ -104,14 +104,15 @@ async function fetchGrantDay(taskId, personId) {
   } catch { return null; } /* history unreadable: judge from the created day, as before */
 }
 
-/* Only tasks that would be carried over are looked up. The clock starts when the person got the task, never after the task closed. */
+/* Only tasks that would be carried over, or would miss Exceptional, are looked up. The clock starts when the person got the task, never after the task closed. */
 async function grantStarts(tasks, personId, today, off) {
   const starts = new Map();
   for (const task of tasks) {
     if ([6, 7].includes(Number(task.status))) continue;
     const created = etDay(task.createdDate);
     const closedDay = task.closedDate && Number(task.status) === 5 ? etDay(task.closedDate) : null;
-    if (judgeDaily({ start: created, closedDay, deadlineDay: task.deadline ? etDay(task.deadline) : null, today, off }).state !== 'carried') continue;
+    const judged = judgeDaily({ start: created, closedDay, deadlineDay: task.deadline ? etDay(task.deadline) : null, today, off });
+    if (judged.state !== 'carried' && judged.fast) continue;
     const grant = await fetchGrantDay(task.id, personId);
     if (grant && grant > created) starts.set(String(task.id), grant < (closedDay || today) ? grant : closedDay || today);
   }
@@ -269,4 +270,4 @@ async function taskKpis({ from, to, force }) {
   return { ...result.data, cached: result.cached, stale: result.stale, cacheError: result.error || null };
 }
 
-module.exports = { taskKpis, _test: { judgeDaily, businessDays, grantDayFromHistory } };
+module.exports = { taskKpis, _test: { judgeDaily, businessDays, grantDayFromHistory, grantStarts, addTask } };
