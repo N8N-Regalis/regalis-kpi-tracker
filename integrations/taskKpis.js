@@ -88,6 +88,35 @@ async function fetchTasks(def, ids, fromDay) {
   return tasks;
 }
 
+/* The day (ET) a person was given a task: added as a participant or made responsible. Events: { field, valueFrom, valueTo, createdDate }, ids comma-separated. */
+const idList = value => String(value || '').split(',').map(id => id.trim()).filter(Boolean);
+function grantDayFromHistory(events, personId) {
+  const days = events.filter(e => (e.field === 'ACCOMPLICES' && idList(e.valueTo).includes(personId) && !idList(e.valueFrom).includes(personId))
+    || (e.field === 'RESPONSIBLE_ID' && idList(e.valueTo).includes(personId))).map(e => etDay(e.createdDate)).sort();
+  return days[0] || null;
+}
+
+async function fetchGrantDay(taskId, personId) {
+  try {
+    const events = await listAll('tasks.task.history.list', { taskId }, 'list');
+    return grantDayFromHistory(events.map(e => ({ field: e.field, valueFrom: e.value?.from, valueTo: e.value?.to, createdDate: e.createdDate })), personId);
+  } catch { return null; } /* history unreadable: judge from the created day, as before */
+}
+
+/* Only tasks that would be carried over are looked up. The clock starts when the person got the task, never after the task closed. */
+async function grantStarts(tasks, personId, today, off) {
+  const starts = new Map();
+  for (const task of tasks) {
+    if ([6, 7].includes(Number(task.status))) continue;
+    const created = etDay(task.createdDate);
+    const closedDay = task.closedDate && Number(task.status) === 5 ? etDay(task.closedDate) : null;
+    if (judgeDaily({ start: created, closedDay, deadlineDay: task.deadline ? etDay(task.deadline) : null, today, off }).state !== 'carried') continue;
+    const grant = await fetchGrantDay(task.id, personId);
+    if (grant && grant > created) starts.set(String(task.id), grant < (closedDay || today) ? grant : closedDay || today);
+  }
+  return starts;
+}
+
 const median = list => { const s = [...list].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 
 function summarise(kind, bucket) {
@@ -109,7 +138,7 @@ const emptyBucket = kind => kind === 'onTime' ? { due: 0, onTime: 0, ahead: 0, l
 const bump = (buckets, field, n = 1) => buckets.forEach(bucket => { bucket[field] += n; });
 
 /* `bucketsFor(day)` returns the [day, week, month, overall] buckets a result on that day belongs to. */
-function addTask(kind, task, bucketsFor, range, today, now, flag, off) {
+function addTask(kind, task, bucketsFor, range, today, now, flag, off, startOverride) {
   const closed = task.closedDate && Number(task.status) === 5 ? task.closedDate : null;
   if (kind === 'onTime') {
     if (!task.deadline || [6, 7].includes(Number(task.status))) return;
@@ -134,7 +163,7 @@ function addTask(kind, task, bucketsFor, range, today, now, flag, off) {
     }
   } else if (kind === 'daily') {
     if ([6, 7].includes(Number(task.status))) return;
-    const created = etDay(task.createdDate);
+    const created = startOverride || etDay(task.createdDate);
     if (created < range.from || created > range.to) return;
     if (off && off(created)) return; /* created while on approved leave: not scored */
     const buckets = bucketsFor(created);
@@ -182,7 +211,7 @@ async function calculate({ from, to }) {
   for (const def of DEFS) {
     const people = users.filter(user => def.title.test(user.title));
     const tasks = people.length ? await fetchTasks(def, people.map(person => Number(person.id)), from) : [];
-    const results = people.map(person => {
+    const results = await Promise.all(people.map(async person => {
       const weekly = new Map(weeks.map(week => [week.start, emptyBucket(def.kind)]));
       const monthly = new Map(months.map(month => [month.month, emptyBucket(def.kind)]));
       const days = new Map();
@@ -199,8 +228,9 @@ async function calculate({ from, to }) {
         hours: hours == null ? null : Math.round(hours * 10) / 10, comments: Number(task.commentsCount) || 0,
         url: `${portal}/workgroups/group/${def.group}/tasks/task/view/${task.id}/`
       });
-      tasks.filter(task => String(task.responsibleId) === person.id || (def.participants && (task.accomplices || []).map(String).includes(person.id)))
-        .forEach(task => addTask(def.kind, task, bucketsFor, range, today, now, flag, offFor));
+      const mine = tasks.filter(task => String(task.responsibleId) === person.id || (def.participants && (task.accomplices || []).map(String).includes(person.id)));
+      const starts = def.kind === 'daily' ? await grantStarts(mine, person.id, today, offFor) : new Map();
+      mine.forEach(task => addTask(def.kind, task, bucketsFor, range, today, now, flag, offFor, starts.get(String(task.id))));
       return {
         bitrixId: person.id,
         name: person.name,
@@ -210,7 +240,7 @@ async function calculate({ from, to }) {
         days: [...days.entries()].sort(([x], [y]) => (x < y ? -1 : 1)).map(([day, bucket]) => ({ day, ...summarise(def.kind, bucket) })),
         flagged: flagged.sort((x, y) => (x.deadline || x.closed || '') < (y.deadline || y.closed || '') ? -1 : 1).slice(-200)
       };
-    });
+    }));
     kpis.push({ id: def.id, name: def.name, role: def.role, kind: def.kind, group: def.group, people: results });
   }
 
@@ -237,4 +267,4 @@ async function taskKpis({ from, to, force }) {
   return { ...result.data, cached: result.cached, stale: result.stale, cacheError: result.error || null };
 }
 
-module.exports = { taskKpis, _test: { judgeDaily, businessDays } };
+module.exports = { taskKpis, _test: { judgeDaily, businessDays, grantDayFromHistory } };
