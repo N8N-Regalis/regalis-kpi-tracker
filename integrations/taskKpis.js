@@ -7,7 +7,8 @@ const { reportToday } = config;
 /* Bitrix Tasks KPIs from the Score Card Mapping document:
    - Automation Tasks On Time (KPI 9), Audit Tasks On Time (KPI 12), HR Tasks Turnaround (KPI 16): on-time rate against each task's deadline
    - Days to Deploy an Automation (KPI 10): working days from task created to task completed
-   - Daily Tasks Completed (KPI 11): share of tasks completed within 2 business days, Target 95% or more within the window (comments are not read, Bitrix does not expose them)
+   - Daily Tasks Completed (KPI 11): share of tasks completed within 2 business days, Target 95% or more within the window (comments are not read, Bitrix does not expose them).
+     The window is the later of 2 business days and the task's current deadline (1 business day or the deadline for Exceptional), and starts when the person was given the task.
    Credit goes to the task's responsible person, matched to the role by their Bitrix job title.
    Operations Associates (Daily Tasks Completed) are also credited for tasks where they are a participant (co-executor). */
 const TIME_ZONE = 'America/New_York';
@@ -249,6 +250,7 @@ async function calculate({ from, to }) {
     notes: [
       'Credit goes to the responsible person on each Bitrix task. Roles are matched by Bitrix job title. Operations Associates are also credited for tasks where they are a participant.',
       'Daily Tasks Completed: a task created on a day the person is on approved leave (OOO Tracker) is not scored, and leave days do not count toward the 2-business-day window.',
+      'Daily Tasks Completed: a task is judged against the later of 2 business days (1 for Exceptional) and its current deadline, whoever set it, so deadlines moved or set long by a manager do not count against the associate. The clock starts when the person was added as a participant or made responsible. "extended" counts the tasks the deadline kept inside the window.',
       'Working days count Monday to Friday in ET, skipping US holidays.',
       'Not automated: whether work was accurate, "ahead of deadline" consistency, approved carry-over reasons, and deadline adjustments made for the stage or team a task is waiting on.'
     ]
