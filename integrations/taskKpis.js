@@ -171,7 +171,7 @@ function addTask(kind, task, bucketsFor, range, today, now, flag, off, startOver
     const buckets = bucketsFor(created);
     const { state, fast, extended } = judgeDaily({ start: created, closedDay: closed ? etDay(closed) : null, deadlineDay: task.deadline ? etDay(task.deadline) : null, today, off });
     bump(buckets, 'assigned');
-    if (extended && state !== 'carried') bump(buckets, 'extended');
+    if (extended && state !== 'carried') { bump(buckets, 'extended'); flag(task, 'Deadline extended by manager', null); }
     if (state === 'within') {
       bump(buckets, 'within');
       if (fast) bump(buckets, 'sameDay');
