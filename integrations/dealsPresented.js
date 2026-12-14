@@ -66,7 +66,7 @@ async function calculate({ from: rangeFrom, to }) {
     if (!associate) { notAssociate++; continue; }
     const volume = volumeName.get(String(contact[VOLUME_FIELD])) || null;
     const client = { id: String(contact.ID), name: [contact.NAME, contact.LAST_NAME].filter(Boolean).join(' ').trim() || `Client ${contact.ID}`,
-      volume: volume === 'Low' || volume === 'Medium' ? 'Low' : 'Normal', volumeSet: Boolean(volume), deals: [] };
+      volume: volume === 'Low' ? 'Low' : 'Normal' /* Medium is no longer a category (2026-12-14): treated as Normal */, volumeSet: Boolean(volume), deals: [] };
     const since = String(contact[LOW_SINCE_FIELD] || '').slice(0, 10);
     client.lowSince = client.volume === 'Low' && /^\d{4}-\d{2}-\d{2}$/.test(since) ? since : null; /* Low with no date = Low for the whole window */
     client.assignedOn = assignment.dates.get(nameKey(client.name)) || null;

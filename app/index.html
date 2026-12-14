@@ -66,6 +66,27 @@ svg{display:block;flex:none}
 .ni{display:flex;align-items:center;gap:10px;width:100%;padding:8px 9px;border-radius:7px;color:var(--tx2);font-size:13.5px;transition:background .12s,color .12s;position:relative}
 .ni:hover{background:var(--hover);color:var(--tx)}
 .ni.on{background:var(--hover);color:var(--tx);font-weight:600}
+.ni.sub{padding-left:30px;font-size:13px}
+.ba-pill{display:inline-block;min-width:26px;text-align:center;padding:2px 9px;border-radius:999px;font-size:13px;font-weight:650;border:1px solid transparent}
+.ba-pill.o{background:var(--acc-bg);color:var(--acc);border-color:var(--acc)}
+.ba-pill.e{background:var(--exc-bg);color:var(--exc);border-color:var(--exc-ln)}
+.ba-pill.t{background:var(--good-bg);color:var(--good);border-color:var(--good-ln)}
+.ba-pill.b{background:var(--bad-bg);color:var(--bad);border-color:var(--bad-ln)}
+.ba-pill.n{background:var(--none-bg);color:var(--none)}
+.ba-zero{color:var(--line2);font-size:13px}
+.ba-grid{display:grid;grid-template-columns:minmax(220px,1.4fr) repeat(4,minmax(100px,1fr)) 22px;align-items:center;gap:8px}
+.ba-head{padding:10px 16px;font-size:11.5px;font-weight:600;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line)}
+.ba-head>span:nth-child(n+2):nth-child(-n+5){text-align:left}
+.ba-row{border-bottom:1px solid var(--line)}.ba-row:last-child{border-bottom:0}
+.ba-row>summary{list-style:none;cursor:pointer;padding:12px 16px}
+.ba-row>summary::-webkit-details-marker{display:none}
+.ba-row>summary:hover{background:var(--hover)}
+.ba-row>summary>span:nth-child(n+2):nth-child(-n+5){text-align:left}
+.ba-row .chv{transition:transform .15s;color:var(--tx3)}.ba-row[open] .chv{transform:rotate(90deg)}
+.ba-row[open]>summary{background:var(--panel2)}
+.ba-bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}
+.ba-bar i{display:block;height:100%}
+.ba-body{padding:4px 16px 16px 58px;background:var(--panel2);border-top:1px dashed var(--line)}
 .ni.on::before{content:'';position:absolute;left:-9px;top:50%;transform:translateY(-50%);width:3px;height:18px;background:var(--tx);border-radius:0 3px 3px 0}
 .ni svg{opacity:.7}.ni.on svg{opacity:1}
 .nb{margin-left:auto;font-size:11px;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--bad-bg);color:var(--bad)}
@@ -966,8 +987,8 @@ const S={view:'overview',theme:'light',team:'All teams',person:'All people',
   /* v2 */
   bonusYear:2026, statusFilter:null, sort:'status',
   hideInactive:true, confirmRemove:null, editKpi:null,
-  peopleMode:'list', boardRole:'Deal Analyst', boardPerson:null, bPreset:'Last 15 working days', bFrom:null, bTo:null, lbMonth:null, boardSort:'worst',
-  lastRefresh:null, refreshing:false, guideTab:'mgmt'};
+  peopleMode:'list', boardRole:'Deal Analyst', boardPerson:null, bPreset:'Last 15 working days', bFrom:null, bTo:null, lbMonth:null, baMode:'week', baWeek:null, baMonth:null, baYear:null, boardSort:'worst',
+  lastRefresh:null, refreshing:false, guideTab:'mgmt', bonusTab:'others', pxMode:'week', pxYear:null, pxMonth:null, pxWeek:null, dpYear:null, dpMonth:null};
 
 /* ============ WHICH TOP FILTERS EACH PAGE ACTUALLY USES ============
    Pages that ignore a filter show it greyed out with "All teams" so the
@@ -1316,8 +1337,8 @@ const NAV=[
 ];
 function renderNav(){
   document.getElementById('navs').innerHTML=NAV.map(g=>
-   `<div class="ngl">${g.g}</div>`+g.items.filter(it=>!['admin','kpicheck'].includes(it.id)||S.admin).map(it=>
-     `<button class="ni ${S.view===it.id?'on':''}" data-nav="${it.id}">${ic(it.i,17,1.8)}<span>${it.n}</span>
+   `<div class="ngl">${g.g}</div>`+g.items.filter(it=>(!['admin','kpicheck'].includes(it.id)||S.admin)).map(it=>
+     `<button class="ni ${it.sub?'sub ':''}${S.view===it.id?'on':''}" data-nav="${it.id}">${ic(it.i,17,1.8)}<span>${it.n}</span>
       ${it.b?`<span class="nb">${it.b()}</span>`:''}${it.bg?`<span class="nb g">${it.bg()}</span>`:''}${it.bm?`<span class="nb m">${it.bm()}</span>`:''}</button>`).join('')).join('');
   document.getElementById('mob').innerHTML=[
    {id:'overview',n:'Overview',i:'home'},
@@ -1415,12 +1436,12 @@ function vOverview(){
       <div class="sh"><span class="st">How each team is doing ${T('Each team is rated by its worst performer. One person with a Problem makes the whole team show as Problem, because that is what needs your attention.','Team rating')}</span>
         <span class="sn">Click a team to see the people in it</span></div>
       <div class="card cp" style="padding:13px 16px;margin-bottom:13px">
-        <div class="lgd" style="margin-top:0">
-          <span style="font-weight:620;color:var(--tx2);font-size:12px;letter-spacing:.03em;text-transform:uppercase">What the ratings mean</span>
+        <div class="lgd" style="margin-top:0;display:grid;grid-template-columns:repeat(2,max-content);justify-content:space-evenly;gap:9px 28px;align-items:start;justify-items:start;text-align:left">
+          <span style="grid-column:1/-1;justify-self:start;font-weight:620;color:var(--tx2);font-size:12px;letter-spacing:.03em;text-transform:uppercase">What the ratings mean</span>
           <span class="it"><span class="lgdbar" style="background:var(--exc)"></span><b>EXCELLENT</b> — everyone is beating target</span>
           <span class="it"><span class="lgdbar" style="background:var(--good)"></span><b>ON TRACK</b> — everyone is meeting target</span>
-          <span class="it"><span class="lgdbar" style="background:var(--warn)"></span><b>WATCH</b> — at least one person slipped recently</span>
-          <span class="it"><span class="lgdbar" style="background:var(--bad)"></span><b>PROBLEM</b> — at least one person has been below target long enough to break your KPI rule</span>
+          <span class="it"><span class="lgdbar" style="background:var(--warn)"></span><b>WATCH</b> — at least one person is on Needs Attention</span>
+          <span class="it"><span class="lgdbar" style="background:var(--bad)"></span><b>PROBLEM</b> — at least one person is on Problem</span>
         </div>
       </div>
       <div class="teamgrid">
@@ -2488,13 +2509,14 @@ function setKpiStatus(id,st){
 
 /* ===================== 11. GUIDE / SOP ===================== */
 const SOP_MGMT=[
- {t:'Start on Overview',d:'The five numbers at the top are the whole company in one line: <b>Problems</b>, <b>Need attention</b>, <b>On target</b>, <b>Exceptional</b> and <b>Not scored</b>. Click any number to open the list of people behind it. Below them, each team has a card rated by its worst performer, and <b>Deal with these first</b> shows who needs action. If Problems and Need attention are both 0, you are done.'},
+ {t:'Start on Overview',d:'The five numbers at the top are the whole company in one line: <b>Problems</b>, <b>Need attention</b>, <b>On target</b>, <b>Exceptional</b> and <b>Not scored</b>. Click any number to open the list of people behind it. Below them, each team has a card rated by its worst performer, and <b>Deal with these first</b> shows who needs action. If Problems and Need attention are both 0, you are done. M&A Associates are judged per client: one Below target client makes them Needs Attention, and they are a Problem only when every client is Below target.'},
  {t:'Choose the period you are looking at',d:'The <b>Showing</b> button at the top sets the counting window: a quarter or a full year. Counting started on 1 October 2026, so nothing earlier is scored. When you change it, every page is read again, and the first load of a new window can take a minute or two. A button that looks greyed out is not used by the page you are on. Hover over it to see why.'},
- {t:'Open Needs Attention when anything is red or amber',d:'It lists everyone whose latest finished week or month is <b>Problem</b> or <b>Needs Attention</b>, worst first. Each row names the person, their job title and team, and each KPI with its result. Use the Team and Person filters to narrow the list, then click a name to see why.'},
- {t:'Click a name to open the person’s panel',d:'Wherever you see a name, click it. The panel shows their overall badge (when a person has several KPIs, the lowest result sets the badge), a table of every KPI they are scored on, and a card for each KPI with the weeks or days behind the result. Links on those cards open the Bitrix records, so you can check the numbers yourself.'},
- {t:'Check Early Warnings once a week',d:'These are people drifting before they reach Problem. <b>Stuck below target</b> means 2 or more finished periods in a row below target (High at 4 weeks or 3 months). <b>Just slipped</b> means On Target or better last period and below target in the latest one. The small squares are the last six finished periods. A warning needs at least two finished periods, so there are few early in a window.'},
- {t:'Use KPI Bonus at month end',d:'Pick the month at the top. A month is only rated after it ends, and it is rated by the lowest result among its finished weeks or months, so a dark square means every counted period was Exceptional. The <b>Run</b> column counts months in a row, and 3 or more marks a priority bonus candidate. <b>Export</b> downloads the table.'},
- {t:'Find anyone in Teams & People',d:'The <b>List</b> view shows every active contractor from Bitrix with their latest result. Search by name or job title, filter by team, job title or person, sort the list, or pick dates to see each person’s result for that stretch. <b>Export list</b> downloads what you see.'},
+ {t:'Open Needs Attention when anything is red or amber',d:'It lists everyone whose latest finished week or month is <b>Problem</b> or <b>Needs Attention</b>, worst first. Each row names the person, their job title and team, and each KPI with its result. Use the Team and Person filters to narrow the list, then click a name to see why. For M&A Associates the row also shows how many of their clients were Outstanding, Exceptional, On target and Below target in the latest finished week.'},
+ {t:'Click a name to open the person’s panel',d:'Wherever you see a name, click it. The panel shows their overall badge (when a person has several KPIs, the lowest result sets the badge), a table of every KPI they are scored on, and a card for each KPI with the weeks or days behind the result. Links on those cards open the Bitrix records, so you can check the numbers yourself. For an M&A Associate, the KPI score section has a Weekly or Monthly picker (Year, Month and Week) and lists every client with its volume, assigned date and level. Under it are a collapsible <b>Deals presented</b> list for that period and a <b>How this is scored</b> note.'},
+ {t:'Check Early Warnings once a week',d:'These are people drifting before they reach Problem. <b>Stuck below target</b> means 2 or more finished periods in a row below target (High at 4 weeks or 3 months). <b>Just slipped</b> means On Target or better last period and below target in the latest one. The small squares are the last six finished periods. A warning needs at least two finished periods, so there are few early in a window. For M&A Associates only a week with every client Below target counts as stuck, and every client Below target for 3 or more weeks in a row is listed by name, one row per associate.'},
+ {t:'Use KPI Bonus at month end',d:'Pick the month at the top. A month is only rated after it ends, and it is rated by the lowest result among its finished weeks or months, so a dark square means every counted period was Exceptional. The <b>Run</b> column counts months in a row, and 3 or more marks a priority bonus candidate. <b>Export</b> downloads the table. At the top, switch between <b>All other roles</b> and <b>M&A Associates</b>. The M&A Associates view lists each associate who had an Outstanding or Exceptional client, with how many of their clients were Outstanding, Exceptional, On target and Below target, weekly or monthly. Open a name to see each client.'},
+ {t:'Read an M&A Associate’s clients',d:'M&A Associates are scored per client, every week, on Deals Presented. <b>Outstanding</b> = more than 4 presented or more than 3 accepted · <b>Exceptional</b> = more than 2 presented or more than 2 accepted · <b>On target</b> = 2 presented or 1 accepted · <b>Below target</b> = anything under that. The associate is a <b>Problem</b> when every scored client is Below target, <b>Needs Attention</b> when some but not all are, and Exceptional or On Target when none is. Low volume clients are counted in the total, but a miss shows as <b>Not counted</b>, not Below target. A client with no volume set, or tagged Medium, is scored as Normal. A client counts from the Monday on or after the date it was assigned to the associate in the assignment sheet.'},
+ {t:'Find anyone in Teams & People',d:'The <b>List</b> view shows every active contractor from Bitrix with their latest result. Search by name or job title, filter by team, job title or person, sort the list, or pick dates to see each person’s result for that stretch. <b>Export list</b> downloads what you see. Use the Dates row to pick a Year, a Month (the whole month) or a Week. <b>Reset</b> goes back to the latest finished period.'},
  {t:'Use the Board when you manage many people in one role',d:'Teams & People → <b>Board</b> → pick a job title. The table ranks everyone in that role with their hit rate. Click a row to see that person day by day: <b>✓</b> met, <b>✕</b> missed, a dot means nothing to count that day, and <b>OOO</b> means approved leave, which is not scored. Ranges longer than 24 working days show one square per week. The Dates button changes the range.'},
  {t:'Send the Company Report to partners',d:'Company Report → <b>Print report</b>, then choose Save as PDF. It summarises the whole company, each team, who needs action now, who is doing well, and the data gaps that limit the scores. <b>Export contractors</b> gives a spreadsheet.'},
  {t:'Leave a comment on a person',d:'Open the person’s panel and scroll to the <b>Comments</b> card under the KPI score table. Pick the KPI (or General) and the period, then choose the kind. A <b>Note</b> is shown only. A <b>Review request</b> goes to Ops, who approve or reject it; use it when you think a result should be looked at again. Type your text (up to 1,000 characters) and click <b>Post comment</b>. You can comment only on people in your team or department. A comment cannot be edited, but you can click <b>Withdraw</b> on your own Review request while it is still Pending. A decision is shown on the comment only and never changes a score.'},
@@ -2518,7 +2540,7 @@ const GUIDE_PAGES=[
  ['overview','Overview','The whole company on one screen: five counts and a card for each team.','Every morning'],
  ['attention','Needs Attention','People at Problem or Needs Attention, worst first.','When Overview shows anything red or amber'],
  ['warnings','Early Warnings','People drifting below target, before they reach Problem.','Once a week'],
- ['bonus','KPI Bonus','Who has been Exceptional, month by month, and for how many months in a row.','At month end'],
+ ['bonus','KPI Bonus','Who has been Exceptional, month by month, and for how many months in a row. M&A Associates have their own view at the top, scored per client.','At month end'],
  ['reviewq','Comments','Every Note and Review request on the people you can see, with filters and a search.','To read comments, or for Ops to decide requests'],
  ['people','Teams & People','Everyone as a list, or the Board to compare a job title day by day.','To find a person or compare a role'],
  ['kpicheck','KPI Check','Whether each KPI moves together with business results.','Quarterly, when reviewing the KPIs'],
@@ -2622,12 +2644,12 @@ function vLiveOverview(){
     </div>${hint('Every number above is clickable — it opens the list of people behind it.')}</div>
     <div class="sec"><div class="sh"><span class="st">How each team is doing ${T('Each team is rated by its worst performer. One person with a Problem makes the whole team show as Problem, because that is what needs your attention.','Team rating')}</span>
         <span class="sn">Click a team to see the people in it</span></div>
-      <div class="card cp" style="padding:13px 16px;margin-bottom:13px"><div class="lgd" style="margin-top:0">
-        <span style="font-weight:620;color:var(--tx2);font-size:12px;letter-spacing:.03em;text-transform:uppercase">What the ratings mean</span>
+      <div class="card cp" style="padding:13px 16px;margin-bottom:13px"><div class="lgd" style="margin-top:0;display:grid;grid-template-columns:repeat(2,max-content);justify-content:space-evenly;gap:9px 28px;align-items:start;justify-items:start;text-align:left">
+        <span style="grid-column:1/-1;justify-self:start;font-weight:620;color:var(--tx2);font-size:12px;letter-spacing:.03em;text-transform:uppercase">What the ratings mean</span>
         <span class="it"><span class="lgdbar" style="background:var(--exc)"></span><b>EXCELLENT</b> — everyone is beating target</span>
         <span class="it"><span class="lgdbar" style="background:var(--good)"></span><b>ON TRACK</b> — everyone is meeting target</span>
-        <span class="it"><span class="lgdbar" style="background:var(--warn)"></span><b>WATCH</b> — at least one person slipped recently</span>
-        <span class="it"><span class="lgdbar" style="background:var(--bad)"></span><b>PROBLEM</b> — at least one person has been below target long enough to break your KPI rule</span></div></div>
+        <span class="it"><span class="lgdbar" style="background:var(--warn)"></span><b>WATCH</b> — at least one person is on Needs Attention</span>
+        <span class="it"><span class="lgdbar" style="background:var(--bad)"></span><b>PROBLEM</b> — at least one person is on Problem</span></div></div>
       <div class="teamgrid">${TEAMS.map(t=>{
         const st=liveTeamStat(t.n);
         const worst=st.m.filter(p=>p.s==='problem')[0]||st.m.filter(p=>p.s==='attention')[0];
@@ -2646,11 +2668,13 @@ function vLiveOverview(){
   </div>`;
 }
 function vLiveAttention(){
-  const flagged=scoped().filter(p=>p.s==='problem'||p.s==='attention').sort((x,y)=>SRANK[x.s]-SRANK[y.s]||x.n.localeCompare(y.n));
+  const key=p=>isAssoc(p)?paDisplayKey(p):p.s; /* M&A Associates are judged per client */
+  const sf=S.statusFilter;S.statusFilter=null;const pool=scoped();S.statusFilter=sf; /* the status chip is applied below on the per-client status */
+  const flagged=pool.filter(p=>(key(p)==='problem'||key(p)==='attention')&&(!sf||key(p)===sf)).sort((x,y)=>SRANK[key(x)]-SRANK[key(y)]||x.n.localeCompare(y.n));
   return `<div class="page"><div class="ph"><h1 class="pt">Needs Attention</h1>
     <div class="ps">Contractors whose latest full-period KPI result is Problem or Needs Attention, worst first.${slowStillLoading()?' Some KPIs are still loading, so this list may change.':''}</div></div>
     <div class="sec">${filterBar()}</div>
-    <div class="sec">${flagged.length?`<div class="sh"><span class="st">${flagged.length} ${flagged.length===1?'contractor':'contractors'}</span></div><div class="card">${flagged.map(liveScoreRow).join('')}</div>`:liveNoData('No contractor is currently Problem or Needs Attention.')}</div></div>`;
+    <div class="sec">${flagged.length?`<div class="sh"><span class="st">${flagged.length} ${flagged.length===1?'contractor':'contractors'}</span></div><div class="card">${flagged.map(p=>liveScoreRow(p,{assoc:true})).join('')}</div>`:liveNoData('No contractor is currently Problem or Needs Attention.')}</div></div>`;
 }
 /* who holds a KPI: demo people are linked by KPI id; live people (from Bitrix) are matched by job title, and the Deal Ops sheet people by the sheet they are logged on */
 const roleKey=t=>String(t||'').toLowerCase().replace(/operations/g,'ops').replace(/assistant/g,'asst').replace(/execution|executive/g,'exec').replace(/administrator/g,'admin').replace(/\b(deal|team)\b/g,'').replace(/[^a-z&]/g,'');
@@ -2670,22 +2694,48 @@ function kpiHolders(id){
 const WARN_RANK={exceptional:3,ontrack:2,attention:1,problem:0};
 function warnFlags(person){
   const flags=[];
-  (person.series||[]).forEach(s=>{
+  const assoc=isAssoc(person);
+  (person.series||[]).forEach(s0=>{
+    const s=assoc?paSeries(person,s0):s0; /* M&A Associates: per-client weekly status */
+    const perClient=assoc&&s.kpi===DP_KPI;
+    const bad=k=>perClient?k==='problem':WARN_RANK[k]<=1; /* per client: only a week with every client Below target counts */
     const done=s.cols.filter(c=>!c.inProgress&&c.key!=='nodata');
     if(done.length<2)return;
     const unit=s.grain==='week'?'week':'month';
     let streak=0;
-    for(let i=done.length-1;i>=0&&WARN_RANK[done[i].key]<=1;i--)streak++;
+    for(let i=done.length-1;i>=0&&bad(done[i].key);i--)streak++;
     const last=done[done.length-1],prev=done[done.length-2];
     const recent=done.slice(-6);
     if(streak>=2){
       flags.push({kpi:s.kpi,kind:'Stuck below target',sev:streak>=(s.grain==='week'?4:3)?'High':'Medium',streak,recent,
-        text:`Below target for ${streak} ${unit}s in a row (latest: ${last.label}).`});
-    }else if(WARN_RANK[prev.key]>=2&&WARN_RANK[last.key]<=1){
+        text:`${perClient?'Every client Below target':'Below target'} for ${streak} ${unit}s in a row (latest: ${last.label}).`});
+    }else if(WARN_RANK[prev.key]>=2&&bad(last.key)){
       flags.push({kpi:s.kpi,kind:'Just slipped',sev:'Low',streak:1,recent,
         text:`Was ${ST[prev.key].l} in ${prev.label} and ${ST[last.key].l} in ${last.label}.`});
     }
   });
+  /* M&A Associates: one client Below target for 3 or more finished weeks in a row, named */
+  const pd=assoc?paData(person):null;
+  if(pd){
+    const weeks=pd.weeks.filter(w=>!baWeekResult(pd.a,w).away);
+    const cell=lv=>lv==='Below target'?'problem':lv==='Target'?'ontrack':(lv==='Exceptional'||lv==='Outstanding')?'exceptional':'nodata';
+    const stuck=[];
+    pd.a.clients.forEach(c=>{
+      const levels=weeks.map(w=>({w,lv:baLevel(c,w)})).filter(x=>x.lv);
+      let streak=0;
+      for(let i=levels.length-1;i>=0&&levels[i].lv==='Below target';i--)streak++;
+      if(streak>=3)stuck.push({c,streak,levels});
+    });
+    if(stuck.length){
+      stuck.sort((x,y)=>y.streak-x.streak||x.c.name.localeCompare(y.c.name));
+      const top=stuck[0],last=top.levels[top.levels.length-1].w;
+      const link=x=>`<a class="srcl" href="${liveEscape(x.c.url)}" target="_blank" rel="noopener" data-src="1">${liveEscape(x.c.name)} ${ic('link',11,2.2)}</a> (${x.streak} weeks)`;
+      flags.push({kpi:DP_KPI,kind:stuck.length>1?'Clients below target':'Client below target',sev:top.streak>=5?'High':'Medium',streak:top.streak,
+        recent:top.levels.slice(-6).map(x=>({label:loiShortDay(x.w.start),key:cell(x.lv),text:x.lv})),
+        text:`${stuck.length} client${stuck.length>1?'s':''} Below target for 3 or more weeks in a row: ${stuck.map(x=>`${x.c.name} (${x.streak} weeks)`).join(', ')} (latest: week of ${loiShortDay(last.start)}).`,
+        html:`${stuck.length} client${stuck.length>1?'s':''} Below target for 3 or more weeks in a row: ${stuck.map(link).join(', ')} (latest: week of ${liveEscape(loiShortDay(last.start))}).`});
+    }
+  }
   return flags;
 }
 function vLiveWarnings(){
@@ -2699,19 +2749,19 @@ function vLiveWarnings(){
     <div class="pav">${liveEscape(p.i)}</div><div class="pmain">
       <div class="pnm">${liveEscape(p.n)} <span class="badge ${sevCls[f.sev]}"><span class="d"></span>${liveEscape(f.sev)} · ${liveEscape(f.kind)}</span></div>
       <div class="prole">${liveEscape(p.role)} · ${liveEscape(p.team)}</div>
-      <div class="pkpi"><b>${liveEscape(f.kpi)}</b> — ${liveEscape(f.text)}</div></div>
+      <div class="pkpi"><b>${liveEscape(f.kpi)}</b> — ${f.html||liveEscape(f.text)}</div></div>
     <div class="pnum" style="display:flex;gap:4px;align-items:center">${f.recent.map(c=>`<span class="mcell s-${c.key}" style="width:22px;height:22px;font-size:10px" data-tip="${liveEscape(c.label)} — ${liveEscape(c.text||ST[c.key].l)}" data-hdr="${liveEscape(p.n)}">${glyph(c.key)}</span>`).join('')}</div></div>`).join('');
   return `<div class="page"><div class="ph"><h1 class="pt">${ic('bell',21,2)} Early Warnings</h1>
     <div class="ps">Trends in completed weeks and months in ${liveEscape(winText())}. ${slowStillLoading()?'Some KPIs are still loading, so this list may change.':''}</div></div>
     <div class="sec">${filterBar()}</div>
     <div class="sec"><div class="sh"><span class="st">${items.length} warning${items.length===1?'':'s'}</span><span class="sn">${cnt.High} High · ${cnt.Medium} Medium · ${cnt.Low} Low</span></div>
       ${items.length?`<div class="card">${rows}</div>`:liveNoData('No warnings yet. A warning needs at least two completed weeks or months of results.')}
-      <p style="font-size:12.5px;color:var(--tx3);margin:10px 0 0">Stuck below target: Needs Attention or Problem for 2 or more completed periods in a row (High at 4 weeks or 3 months). Just slipped: On Target or better in the period before, then below target in the latest one. Squares are the last six completed periods. Periods still in progress and No Data periods are skipped. Warnings only use history since counting started, so a short history means few warnings.</p></div></div>`;
+      <p style="font-size:12.5px;color:var(--tx3);margin:10px 0 0">Stuck below target: Needs Attention or Problem for 2 or more completed periods in a row (High at 4 weeks or 3 months). For M&A Associates only a Problem week (every client Below target) counts, and every client Below target for 3 or more weeks in a row is listed by name in one row per associate (High when the longest streak is 5 weeks). Just slipped: On Target or better in the period before, then below target in the latest one. Squares are the last six completed periods. Periods still in progress and No Data periods are skipped. Warnings only use history since counting started, so a short history means few warnings.</p></div></div>`;
 }
 function vLivePeople(){
   const {people,rg}=livePeopleList();
-  const rows=people.map(person=>liveScoreRow(person,{dated:Boolean(rg)})).join('');
-  const cnt=scoreCounts(people);
+  const rows=people.map(person=>liveScoreRow(person,{dated:Boolean(rg),assoc:!rg})).join('');
+  const cnt=rg?scoreCounts(people):(()=>{const c={exceptional:0,ontrack:0,attention:0,problem:0,nodata:0};people.forEach(p=>{c[isAssoc(p)?paDisplayKey(p):(p.s||'nodata')]++;});return c;})();
   return `<div class="page"><div class="ph"><h1 class="pt">Teams & People ${scopeLine()}</h1>
     <div class="ps">Active contractors from Bitrix with their ${S.peopleMode==='list'&&lpRange()?'KPI result for the picked dates':'latest KPI score'}.${slowStillLoading()?' Some KPIs are still loading, so scores may change.':''}</div></div>
     <div class="sec ptool" style="display:flex;flex-direction:column;gap:10px;align-items:stretch">
@@ -2722,10 +2772,8 @@ function vLivePeople(){
         <input class="searchin" id="pSearch" placeholder="Search a person or job title…" value="${liveEscape(S.search||'')}" style="padding-left:34px;margin:0"></div>`:''}
       <div style="flex:1"></div>${S.peopleMode==='list'?`<button class="btn sm" data-exp="xls">${ic('xls',14,1.9)} Export list</button>`:''}
      </div>
+     ${S.peopleMode==='list'?dpRow('lp'):''}
      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      ${S.peopleMode==='list'?`<span class="fl">${ic('cal',13,2)} Dates</span>
-        <button class="ctl" id="lpDateBtn" data-tip="Show each person's result for these dates: the latest finished week or month inside them. The default is each person's latest finished period." data-hdr="Dates">${ic('cal',14,2)} <b>${liveEscape(lpRange()?lpRange().label+(S.lpPreset==='Custom'?' ('+lpRange().from+' to '+lpRange().to+')':''):LP_LATEST)}</b> ${ic('chev',13,2.2)}</button>
-        `:''}
       <button class="ctl" id="teamBtn2"><b>${liveEscape(effTeam())}</b> ${ic('chev',13,2.2)}</button>
       ${S.peopleMode==='list'?`<button class="ctl" id="lpRoleBtn" data-tip="Show only people with this job title." data-hdr="Job title">${ic('grid',14,2)} <b>${liveEscape(S.lpRole||LP_ALL)}</b> ${ic('chev',13,2.2)}</button>
         <button class="ctl" id="personBtn2"><b>${liveEscape(effPerson())}</b> ${ic('chev',13,2.2)}</button>
@@ -2849,11 +2897,12 @@ function bonusRun(person,months,upTo){
   return n;
 }
 function vLiveBonus(){
+  if(S.bonusTab==='assoc')return vBonusAssoc(bonusSwitch());
   const months=bonusMonths();
   const done=months.filter(monthComplete);
   if(!S.lbMonth||!months.includes(S.lbMonth))S.lbMonth=done[done.length-1]||months[months.length-1];
   const sel=S.lbMonth;
-  const people=scoped();
+  const people=scoped().filter(p=>!isAssoc(p)); /* M&A Associates are on their own view */
   const rows=people.map(p=>({p,r:months.map(m=>monthRating(p,m)),run:bonusRun(p,months,sel)})).filter(x=>x.r.includes('exceptional'));
   rows.sort((a,b)=>b.run-a.run||a.p.n.localeCompare(b.p.n));
   const selIdx=months.indexOf(sel);
@@ -2867,6 +2916,7 @@ function vLiveBonus(){
   const noDone=!done.length;
   return `<div class="page"><div class="ph"><h1 class="pt">${ic('star',21,2)} KPI Bonus</h1>
     <div class="ps">Everyone who beat their target. A <b>dark square</b> means Exceptional that month. Three or more in a row marks someone as a priority bonus candidate. ${liveEscape(winText())}.${slowStillLoading()?' Some KPIs are still loading, so this may change.':''}</div></div>
+    ${bonusSwitch('M&A Associates are on the M&A Associates view, scored per client.')}
     ${picker}
     ${noDone?`<div class="sec"><div class="note w">${ic('warn',16,2)}<div><b>No month is complete yet.</b> A month is rated only after it ends, so nobody is rated until ${liveEscape(label(months[0]))} is over.</div></div></div>`:`
     <div class="sec"><div class="statrow">
@@ -2883,6 +2933,94 @@ function vLiveBonus(){
           ${x.r.map((k,i)=>`<td><span class="mcell s-${k}" data-tip="${liveEscape(label(months[i]))} — ${liveEscape(ST[k].l)}" data-hdr="${liveEscape(x.p.n)}">${glyph(k)}</span></td>`).join('')}
           <td><b style="font-size:15px;${x.run>=3?'color:var(--acc)':''}">${x.run||'—'}</b></td></tr>`).join('')}</tbody></table></div>`
         :liveNoData('Nobody has been Exceptional in a completed month yet.')}</div>`}
+  </div>`;
+}
+/* ================= KPI BONUS - ASSOCIATE (live): M&A Associate, per client ================= */
+/* Each client is scored per week (Deals Presented rule). An associate is listed when at least one scored client was Outstanding or Exceptional.
+   Low volume clients count in the "of N" but a miss is "Not counted", never Below target (a Low client under "Low volume since" follows the normal rule). */
+function baLevel(c,w){
+  if(c.scoredFrom&&w.start<c.scoredFrom)return null; /* not assigned yet that week */
+  const i=DATA.dealsPresented.data.weeks.findIndex(x=>x.start===w.start);
+  const p=c.weekly[i],ac=c.weeklyAccepted[i];
+  const z=p>4||ac>3?'Outstanding':p>2||ac>2?'Exceptional':p>=2||ac>=1?'Target':'Below target';
+  const low=c.volume==='Low'&&(!c.lowSince||w.start>=c.lowSince);
+  return z==='Below target'&&low?'Not counted':z;
+}
+function baWeekResult(a,w){
+  if(weekAway(a.bitrixId,w))return {away:true,n:0,O:0,E:0,T:0,B:0,N:0,clients:[]};
+  const clients=a.clients.map(c=>({c,lv:baLevel(c,w)})).filter(x=>x.lv);
+  const count=lv=>clients.filter(x=>x.lv===lv).length;
+  return {away:false,n:clients.length,O:count('Outstanding'),E:count('Exceptional'),T:count('Target'),B:count('Below target'),N:count('Not counted'),clients};
+}
+function bonusSwitch(note){
+  const a=S.bonusTab==='assoc',on=c=>c?'border-color:var(--acc);color:var(--tx)':'';
+  return `<div class="sec"><div class="fbar"><span class="fl">${ic('star',13,2)} Show</span>
+    <button class="ctl ${!a?'on':''}" data-bonustab="others" style="${on(!a)}"><b>All other roles</b></button>
+    <button class="ctl ${a?'on':''}" data-bonustab="assoc" style="${on(a)}"><b>M&A Associates</b></button>
+    ${note?`<span style="font-size:12.5px;color:var(--tx3);margin-left:6px">${note}</span>`:''}</div></div>`;
+}
+function vBonusAssoc(sw){
+  const L=DATA.dealsPresented,d=L&&L.data;
+  const head=`<div class="ph"><h1 class="pt">${ic('users',21,2)} KPI Bonus - M&A Associate</h1>
+    <div class="ps">M&A Associates who had a client Outstanding or Exceptional. Scored per client, per week, on Deals Presented.${slowStillLoading()?' Some KPIs are still loading, so this may change.':''}</div></div>`;
+  if(!d)return `<div class="page">${head}${sw||''}<div class="sec"><div class="note w">${ic('warn',16,2)}<div>${liveEscape(slowNote(L,'Deal movement has not loaded.'))}</div></div></div></div>`;
+  const weeks=d.weeks.filter(w=>!w.inProgress);
+  if(!weeks.length)return `<div class="page">${head}${sw||''}<div class="sec"><div class="note w">${ic('warn',16,2)}<div><b>No finished week yet.</b> A week is scored once its Friday has passed.</div></div></div></div>`;
+  const months=[...new Set(weeks.map(w=>w.start.slice(0,7)))],years=[...new Set(months.map(m=>m.slice(0,4)))];
+  if(!S.baYear||!years.includes(S.baYear))S.baYear=years[years.length-1];
+  const yearMonths=months.filter(m=>m.startsWith(S.baYear));
+  if(!S.baMonth||!yearMonths.includes(S.baMonth))S.baMonth=yearMonths[yearMonths.length-1];
+  const monthWeeks=weeks.filter(w=>w.start.slice(0,7)===S.baMonth);
+  if(!S.baWeek||!monthWeeks.some(w=>w.start===S.baWeek))S.baWeek=monthWeeks[monthWeeks.length-1].start;
+  const monthly=S.baMode==='month';
+  const mLabel=m=>parseISO(m+'-01').toLocaleDateString('en-US',{month:'short',year:'numeric'});
+  const period=monthly?weeks.filter(w=>w.start.slice(0,7)===S.baMonth):weeks.filter(w=>w.start===S.baWeek);
+  const lvlTag=lv=>lv==='Outstanding'?'<span class="ba-pill o">Outstanding</span>':lv==='Exceptional'?'<span class="ba-pill e">Exceptional</span>':lv==='Target'?'<span class="ba-pill t">Target</span>':lv==='Below target'?'<span class="ba-pill b">Below target</span>':lv==='Not counted'?'<span class="ba-pill n">Not counted</span>':liveEscape(lv||'—');
+  const link=(url,text)=>`<a class="srcl" href="${liveEscape(url)}" target="_blank" rel="noopener" data-src="1">${text} ${ic('link',11,2.2)}</a>`;
+  const people=scoped().filter(p=>/^m&a associate$/i.test(p.bitrixTitle||''));
+  const rows=people.map(p=>{
+    const a=d.associates.find(x=>x.bitrixId===p.bitrixId);if(!a)return null;
+    const res=period.map(w=>({w,r:baWeekResult(a,w)}));
+    const sum=k=>res.reduce((s,x)=>s+x.r[k],0);
+    return {p,a,res,O:sum('O'),E:sum('E'),T:sum('T'),B:sum('B'),N:sum('N'),n:sum('n')};
+  }).filter(x=>x&&x.O+x.E>0).sort((x,y)=>y.O-x.O||y.E-x.E||x.p.n.localeCompare(y.p.n));
+  const unit=monthly?'client-weeks':'clients';
+  const cnt=(n,of,k)=>n?`<span class="ba-pill ${k}" style="font-size:14px">${n} of ${of}</span>`:'<span class="ba-zero">–</span>';
+  const on=(c)=>c?'border-color:var(--acc);color:var(--tx)':'';
+  const monthName=m=>parseISO(m+'-01').toLocaleDateString('en-US',{month:'short'});
+  const picker=`<div class="sec"><div class="fbar"><span class="fl">${ic('cal',13,2)} View</span>
+    <button class="ctl ${!monthly?'on':''}" data-bamode="week" style="${on(!monthly)}"><b>Weekly</b></button>
+    <button class="ctl ${monthly?'on':''}" data-bamode="month" style="${on(monthly)}"><b>Monthly</b></button>
+    <span class="fl" style="margin-left:12px">Year</span>
+    ${years.map(y=>`<button class="ctl ${y===S.baYear?'on':''}" data-bayear="${y}" style="${on(y===S.baYear)}"><b>${y}</b></button>`).join('')}
+    <span class="fl" style="margin-left:12px">Month</span>
+    ${yearMonths.map(m=>`<button class="ctl ${m===S.baMonth?'on':''}" data-bamonth="${m}" style="${on(m===S.baMonth)}"><b>${liveEscape(monthName(m))}</b></button>`).join('')}</div>
+    ${monthly?'':`<div class="fbar" style="margin-top:8px"><span class="fl">Week of</span>${monthWeeks.map(w=>`<button class="ctl ${w.start===S.baWeek?'on':''}" data-baweek="${w.start}" style="${on(w.start===S.baWeek)}"><b>${liveEscape(loiShortDay(w.start))}</b></button>`).join('')}</div>`}</div>`;
+  const detail=x=>{
+    const cell=(c,w)=>{const lv=baLevel(c,w);if(!lv)return '<span style="color:var(--tx3)">—</span>';const i=d.weeks.findIndex(z=>z.start===w.start);
+      return `${lvlTag(lv)}<div style="font-size:12px;color:var(--tx3);line-height:1.35;margin-top:3px;white-space:nowrap">${c.weekly[i]} presented<br>${c.weeklyAccepted[i]} accepted</div>`;};
+    const cols=`<colgroup><col style="width:24%"><col style="width:11%">${x.res.map(()=>`<col style="width:${Math.floor(65/x.res.length)}%">`).join('')}</colgroup>`;
+    const body=x.a.clients.map(c=>`<tr><td>${link(c.url,liveEscape(c.name))}</td><td>${liveEscape(c.volume)}${c.lowSince?`<div style="font-size:11.5px;color:var(--tx3);line-height:1.3">since ${liveEscape(c.lowSince)}</div>`:''}</td>${x.res.map(y=>`<td>${y.r.away?'<span style="color:var(--tx3)">On leave</span>':cell(c,y.w)}</td>`).join('')}</tr>`).join('');
+    const table=`<table class="tbl" style="margin-top:8px;table-layout:fixed;width:100%">${cols}<thead><tr><th>Client</th><th>Volume</th>${x.res.map(y=>`<th>${liveEscape(loiShortDay(y.w.start))}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
+    const perWeek=monthly?`<table class="tbl" style="margin-top:8px;table-layout:fixed;width:100%"><colgroup><col style="width:30%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup><thead><tr><th>Week of</th><th>Outstanding</th><th>Exceptional</th><th>Target</th><th>Below target</th><th>Not counted</th></tr></thead><tbody>${x.res.map(y=>`<tr><td>${liveEscape(loiShortDay(y.w.start))}</td>${y.r.away?'<td colspan="5">On leave</td>':`<td>${y.r.O}</td><td>${y.r.E}</td><td>${y.r.T}</td><td>${y.r.B}</td><td>${y.r.N}</td>`}</tr>`).join('')}</tbody></table>`:'';
+    return `${perWeek}${table}`;
+  };
+  return `<div class="page">${head}${sw||''}${picker}
+    <div class="sec"><div class="statrow">
+      <div class="stat"><span class="n">${rows.length}</span><span class="l">Associates with an Outstanding or Exceptional client</span></div>
+      <div class="stat"><span class="n">${rows.reduce((s,x)=>s+x.O,0)}</span><span class="l">Outstanding ${unit}</span></div>
+      <div class="stat"><span class="n">${rows.reduce((s,x)=>s+x.E,0)}</span><span class="l">Exceptional ${unit}</span></div></div></div>
+    <div class="sec"><div class="card cp" style="padding:13px 22px;width:fit-content;max-width:100%;margin:0 auto"><div class="lgd" style="margin-top:0;display:grid;grid-template-columns:repeat(2,max-content);justify-content:space-between;gap:9px 40px;align-items:center;justify-items:start">
+      <span style="grid-column:1/-1;justify-self:start;font-weight:620;color:var(--tx2);font-size:12px;letter-spacing:.03em;text-transform:uppercase">What the levels mean, per client</span>
+      <span class="it">${baPill('Outstanding')} more than 4 presented, or more than 3 accepted</span>
+      <span class="it">${baPill('Exceptional')} more than 2 presented, or more than 2 accepted</span>
+      <span class="it">${baPill('Target')} 2 presented, or 1 accepted</span>
+      <span class="it">${baPill('Below target')} anything under that</span></div></div></div>
+    <div class="sec"><div class="sh"><span class="st">${monthly?liveEscape(mLabel(S.baMonth)):'Week of '+liveEscape(loiShortDay(S.baWeek))}</span><span class="sn">Open a name to see each client</span></div>
+      ${rows.length?`<div class="card" style="overflow:hidden"><div class="ba-grid ba-head"><span>Associate</span><span>Outstanding</span><span>Exceptional</span><span>On target</span><span>Below target</span><span></span></div>
+        ${rows.map(x=>`<details class="ba-row"><summary class="ba-grid"><span style="display:flex;align-items:center;gap:11px;min-width:0"><span class="pav" style="width:32px;height:32px;font-size:11px;flex:none">${liveEscape(x.p.i)}</span><span style="min-width:0"><a data-person="${x.p.id}" style="cursor:pointer;color:var(--tx);font-weight:620">${liveEscape(x.p.n)}</a><span style="display:block;font-size:12px;color:var(--tx3)">${x.n} ${unit}${x.a.clients.some(c=>c.volume==='Low')?' · '+x.a.clients.filter(c=>c.volume==='Low').length+' Low volume':''}</span></span></span>
+          <span>${cnt(x.O,x.n,'o')}</span><span>${cnt(x.E,x.n,'e')}</span><span>${cnt(x.T,x.n,'t')}</span><span>${cnt(x.B,x.n,'b')}</span><span class="chv">${ic('right',14,2.2)}</span></summary><div class="ba-body">${detail(x)}</div></details>`).join('')}</div>`
+        :liveNoData('No M&A Associate had an Outstanding or Exceptional client in this '+(monthly?'month':'week')+'.')}</div>
   </div>`;
 }
 /* ================= COMPANY REPORT (live): written from the scores ================= */
@@ -3241,6 +3379,11 @@ function notionKpiCard(person){
 }
 /* ---- Deals Presented per Client per Week (Score Card Mapping KPI 29, M&A Associate) ---- */
 function dealsPresentedCard(person){
+  const html=dealsPresentedCardFull(person);
+  const d=DATA.dealsPresented&&DATA.dealsPresented.data;
+  return d&&d.associates.some(x=>x.bitrixId===person.bitrixId)?'':html;
+}
+function dealsPresentedCardFull(person){
   const L=DATA.dealsPresented;
   const d=L&&L.data;
   const a=d&&d.associates.find(x=>x.bitrixId===person.bitrixId);
@@ -3367,7 +3510,7 @@ async function setWindow(label){
   if(!SERVER_WINDOWS){toast('The server is an older copy. Restart it to use the quarter picker.','warn');return;}
   const w=windowByLabel(label);if(!w||w.disabled)return;
   WIN={label:w.label,kind:w.kind,explicit:true};COUNT_FROM=w.from;COUNT_TO=w.to;S.date=w.label;S.dateSub=winText();
-  S.lbMonth=null;S.boardPerson=null;S.bPreset='Last 15 working days';S.bFrom=null;S.bTo=null;
+  S.lbMonth=null;S.baYear=null;S.baMonth=null;S.baWeek=null;S.boardPerson=null;S.bPreset='Last 15 working days';S.bFrom=null;S.bTo=null;
   const seq=++WIN_SEQ;
   SLOW_KEYS.forEach(k=>{DATA[k]={data:null,error:null,loading:true};});
   DATA.signedLois={data:null,error:null};DATA.taskKpis={data:null,error:null};
@@ -3715,8 +3858,8 @@ function computeAllScores(){
     try{cardsFor(person);}catch(e){}
     const scores=SCORE_SINK||[];SCORE_SINK=null;
     person.series=SERIES_SINK||[];SERIES_SINK=null;
-    person.scores=scores;
-    person.s=headlineKey(scores);
+    person.scores=isAssoc(person)?paScores(person,scores):scores; /* M&A Associates: Deals Presented is judged per client, so Overview, the team cards, the lists and the filters all agree */
+    person.s=headlineKey(person.scores);
   });
 }
 function scoreCounts(list){
@@ -3746,7 +3889,7 @@ function boardRows(){
   if(!roles.includes(S.boardRole))S.boardRole=roles[0];
   const inRole=boardSortList(pool.filter(p=>p.role===S.boardRole));
   const rows=[];
-  inRole.forEach(p=>{const s=p.series||[];if(s.length)s.forEach(x=>rows.push({p,x}));else rows.push({p,x:null});});
+  inRole.forEach(p=>{const s=p.series||[];if(s.length)s.forEach(x=>rows.push({p,x:isAssoc(p)?paSeries(p,x):x}));else rows.push({p,x:null});});
   return {roles,inRole,rows};
 }
 function boardCols(part){const cols=[];part.forEach(r=>r.x.cols.forEach(c=>{if(!cols.includes(c.label))cols.push(c.label);}));return cols;}
@@ -3771,7 +3914,7 @@ function liveBoardPeriods(bare){
       const byLabel=new Map(r.x.cols.map(c=>[c.label,c]));
       return `<tr data-person="${r.p.id}" style="cursor:pointer">
         <td class="l"><div class="pnamecell"><div class="pav" style="width:32px;height:32px;font-size:11px">${liveEscape(r.p.i)}</div>
-          <div><div style="font-weight:620">${liveEscape(r.p.n)}</div><div style="font-size:12px;color:var(--tx3)">${bdg(r.p.s||'nodata')}</div></div></div></td>
+          <div><div style="font-weight:620">${liveEscape(r.p.n)}</div><div style="font-size:12px;color:var(--tx3)">${bdg(isAssoc(r.p)?paDisplayKey(r.p):(r.p.s||'nodata'))}</div></div></div></td>
         <td class="l" style="font-size:12.5px;color:var(--tx2);max-width:230px">${liveEscape(r.x.kpi)}</td>
         ${cols.map(label=>{const c=byLabel.get(label);return c?`<td><span class="mcell s-${c.key}" data-tip="${liveEscape(label)} — ${liveEscape(c.text||ST[c.key].l)}" data-hdr="${liveEscape(r.p.n)}">${glyph(c.key)}</span></td>`:'<td></td>';}).join('')}</tr>`;}).join('');
     const head=cols.map(label=>`<th>${grain==='week'?liveEscape(label):liveEscape(label.length>7?label.slice(5):label)}</th>`).join('');
@@ -4023,19 +4166,6 @@ function rollDay(cells,idx){
 const shortIso=day=>{const d=parseISO(day);return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});};
 const longIso=day=>parseISO(day).toLocaleDateString('en-US',{weekday:'long',day:'numeric',month:'long'});
 
-function lbDatePop(){
-  const r=boardRange();
-  return `<div class="pophd">Show the board for</div>
-    ${LB_PRESETS.map(k=>`<button class="popi ${S.bPreset===k?'on':''}" data-lbpreset="${k}">${k}</button>`).join('')}
-    <div class="popdiv"></div><div class="pophd">Pick exact dates</div>
-    <div class="rangebox">
-      <input type="date" id="lb1" value="${r.from}" min="${COUNT_FROM}" max="${boardToday()}">
-      <input type="date" id="lb2" value="${r.to}" min="${COUNT_FROM}" max="${boardToday()}">
-      <button class="btn pri" id="lbApply" style="justify-content:center">Apply range</button>
-    </div>
-    <div class="popnote">Weekends are skipped. Nothing before ${COUNT_FROM}${COUNT_TO?' or after '+COUNT_TO:''} is counted.</div>`;
-}
-
 /* people table + day-by-day grid; roles with no daily data fall back to the weekly/monthly squares */
 /* Board status for the picked dates: per KPI, the latest finished week or month that falls in the dates; the worst of those KPIs.
    Without any weekly or monthly results (daily-only job titles) it stays the overall score. */
@@ -4081,12 +4211,62 @@ function periodResults(p,days){
   (p.scores||[]).forEach(x=>{if(!seen.has(x.kpi)&&x.key!=='nodata')out.push(x);});
   return out;
 }
+/* per-client result for picked dates: the latest finished week that overlaps them */
+function paForRange(person,days){
+  const p=paData(person);if(!p||!days.length)return null;
+  const from=days[0],to=days[days.length-1];let best=null;
+  p.weeks.forEach(w=>{const a=w.start,b=addIsoDays(a,6);if(b<from||a>to)return;if(!best||a>best.start)best=w;});
+  if(!best)return null;
+  const r=paSum(p.a,[best]),key=paStatus(r);
+  return key?{key,summary:paSummary(r,'clients'),text:paSummary(r,'clients')+` (week of ${loiShortDay(best.start)})`}:null;
+}
+/* Board squares for an M&A Associate: each week uses the per-client status (display only; Early Warnings and the old Bonus page keep the old series) */
+function paSeries(person,x){
+  if(x.kpi!==DP_KPI)return x;
+  const pd=paData(person);if(!pd)return x;
+  return {...x,cols:x.cols.map(c=>{
+    if(c.inProgress||!c.iso)return c;
+    const w=pd.weeks.find(z=>z.start===c.iso);if(!w)return c;
+    const r=paSum(pd.a,[w]),key=paStatus(r);
+    return key?{...c,key,text:paSummary(r,'clients')}:c;
+  })};
+}
+/* Year / Month / Week buttons for the list and board date menus (ctx: 'lp' = Teams & People list, 'lb' = Board) */
+function dpMonths(){const max=boardToday().slice(0,7),out=[];for(let m=COUNT_FROM.slice(0,7);m<=max;m=nextMonthKey(m))out.push(m);return out;}
+function dpWeeks(month){
+  const first=month+'-01',max=boardToday();let m=isoMonday(first);if(m<first)m=addIsoDays(m,7);
+  const out=[];while(m.slice(0,7)===month&&m<=max){out.push(m);m=addIsoDays(m,7);}return out;
+}
+function dpRow(ctx){
+  const months=dpMonths(),years=[...new Set(months.map(m=>m.slice(0,4)))];
+  if(!S.dpYear||!years.includes(S.dpYear))S.dpYear=years[years.length-1];
+  const ym=months.filter(m=>m.startsWith(S.dpYear));
+  const isLp=ctx==='lp';
+  const cur=isLp?{f:S.lpFrom,p:S.lpPreset||LP_LATEST}:{f:S.bFrom,p:S.bPreset||'Last 15 working days'};
+  const def=isLp?cur.p===LP_LATEST:cur.p==='Last 15 working days',custom=cur.p==='Custom';
+  const on=c=>c?'border-color:var(--acc);color:var(--tx)':'';
+  const btn=(attr,val,text,sel)=>`<button class="ctl ${sel?'on':''}" ${attr}="${val}" data-dpfor="${ctx}" style="${on(sel)}"><b>${text}</b></button>`;
+  const monthName=m=>parseISO(m+'-01').toLocaleDateString('en-US',{month:'short'});
+  const weeks=S.dpMonth&&ym.includes(S.dpMonth)?dpWeeks(S.dpMonth):[];
+  const rg=custom?(isLp?lpRange():boardRange()):null;
+  return `<div class="fbar" style="flex-wrap:wrap;gap:8px"><span class="fl">${ic('cal',13,2)} Dates</span>
+    <span class="fl" style="margin-left:8px">Year</span>${years.map(y=>btn('data-dpyear',y,y,y===S.dpYear)).join('')}
+    <span class="fl" style="margin-left:8px">Month</span>${ym.map(m=>btn('data-dpmonth',m,monthName(m),custom&&S.dpMonth===m)).join('')}
+    <span style="font-size:12.5px;color:var(--tx3);margin-left:4px">${def?(isLp?'Showing the latest finished period':'Showing the last 15 working days'):rg?'Showing '+liveEscape(rg.from)+' to '+liveEscape(rg.to):''}</span>
+    ${def?'':`<a data-dpdefault="1" data-dpfor="${ctx}" style="cursor:pointer;font-size:12.5px;color:var(--acc);text-decoration:underline;text-underline-offset:2px">Reset</a>`}
+    ${weeks.length?`<div style="flex-basis:100%;height:0"></div><span class="fl">Week of</span>${weeks.map(w=>btn('data-dpweek',w,liveEscape(loiShortDay(w)),custom&&cur.f===w)).join('')}`:''}</div>`;
+}
+function dpApply(ctx,from,to){
+  const max=boardToday();if(to>max)to=max;if(from<COUNT_FROM)from=COUNT_FROM;
+  if(ctx==='lp'){S.lpFrom=from;S.lpTo=to;S.lpPreset='Custom';}else{S.bFrom=from;S.bTo=to;S.bPreset='Custom';}
+  hidePop();render();toast(`Showing ${from} to ${to}`,'cal');
+}
 function livePeopleList(){
   const search=(S.search||'').toLowerCase();
   const role=S.lpRole||LP_ALL;
   const rg=lpRange();
   let list=scoped().filter(person=>(role===LP_ALL||person.role===role)&&(!search||person.n.toLowerCase().includes(search)||person.role.toLowerCase().includes(search)));
-  if(rg)list=list.map(person=>{const scores=periodResults(person,rg.days);return {...person,scores,s:headlineKey(scores)};});
+  if(rg)list=list.map(person=>{let scores=periodResults(person,rg.days);const pr=isAssoc(person)?paForRange(person,rg.days):null;if(pr)scores=[...scores.filter(x=>x.kpi!==DP_KPI),{kpi:DP_KPI,key:pr.key,text:pr.text,sum:pr.summary}];return {...person,scores,s:headlineKey(scores)};});
   return {people:sortPeople(list),rg};
 }
 function lpRolePop(){
@@ -4097,25 +4277,10 @@ function lpRolePop(){
     <button class="popi ${cur===LP_ALL?'on':''}" data-lprole="${LP_ALL}">${LP_ALL} <span class="mt">${pool.length}</span></button>
     ${roles.map(r=>`<button class="popi ${cur===r?'on':''}" data-lprole="${liveEscape(r)}">${liveEscape(r)} <span class="mt">${pool.filter(p=>p.role===r).length}</span></button>`).join('')}`;
 }
-function lpDatePop(){
-  const r=boardRange(S.lpPreset&&S.lpPreset!==LP_LATEST?S.lpPreset:'Last 15 working days',S.lpFrom,S.lpTo);
-  const cur=S.lpPreset||LP_LATEST;
-  return `<div class="pophd">Show each person's result for</div>
-    ${[LP_LATEST,...LB_PRESETS].map(k=>`<button class="popi ${cur===k?'on':''}" data-lppreset="${k}">${k}</button>`).join('')}
-    <div class="popdiv"></div><div class="pophd">Pick exact dates</div>
-    <div class="rangebox">
-      <input type="date" id="lp1" value="${r.from}" min="${COUNT_FROM}" max="${boardToday()}">
-      <input type="date" id="lp2" value="${r.to}" min="${COUNT_FROM}" max="${boardToday()}">
-      <button class="btn pri" id="lpApply" style="justify-content:center">Apply range</button>
-    </div>`;
-}
 function liveBoard(){
   const {inRole}=boardRows();
   const rg=boardRange();
-  const bar=(measured)=>`<div class="sec"><div class="fbar">
-      <span class="fl">${ic('cal',13,2)} Dates</span>
-      <button class="ctl" id="lbDateBtn" data-tip="Sets the dates this board covers. Pick a number of working days, a week, a month, or type exact dates." data-hdr="Board dates">${ic('cal',14,2)} <b>${liveEscape(rg.label)}</b> ${ic('chev',13,2.2)}</button>
-      <span style="width:1px;height:22px;background:var(--line)"></span>
+  const bar=(measured)=>`<div class="sec">${dpRow('lb')}<div class="fbar" style="margin-top:8px">
       <span class="fl">${ic('grid',13,2)} Job title</span>
       <button class="ctl" id="roleBtn"><b>${liveEscape(S.boardRole||'None')}</b> <span class="mt">${inRole.length}</span> ${ic('chev',13,2.2)}</button>
       <button class="ctl" id="lbSortBtn" data-tip="Order the people in the board. The default puts the lowest scores first so problems are at the top." data-hdr="Sort">${ic('sort',14,2)} <span class="lb">Sort</span> <b>${liveEscape(BOARD_SORTS[S.boardSort||'worst'])}</b> ${ic('chev',13,2.2)}</button>
@@ -4217,12 +4382,13 @@ function liveTeamStat(name){
 }
 function refreshOpenPerson(){
   const dw=document.getElementById('dw');
-  if(S.openPerson&&dw&&dw.classList.contains('on'))openLivePerson(S.openPerson);
+  if(S.openPerson&&dw&&dw.classList.contains('on'))openLivePerson(S.openPerson,true);
 }
 function liveScoreRow(person,opts={}){
-  const key=person.s||'nodata';
+  const list=opts.assoc?paScores(person,person.scores||[]):(person.scores||[]);
+  const key=opts.assoc&&list.some(x=>x.sum)?headlineKey(list):(person.s||'nodata');
   const real=(person.scores||[]).filter(x=>x.key!=='nodata');
-  const kpiText=(person.scores||[]).length?(person.scores).map(x=>liveEscape(x.kpi)+': '+liveEscape(ST[x.key].l)+(x.key==='nodata'&&/\(/.test(x.text)?' '+liveEscape(x.text.replace(/^No Data\s*/,'')):'')).join(' · '):'No KPI result yet';
+  const kpiText=list.length?list.map(x=>liveEscape(x.kpi)+': '+liveEscape(ST[x.key].l)+(x.sum?' · '+liveEscape(x.sum):'')+(x.key==='nodata'&&/\(/.test(x.text)?' '+liveEscape(x.text.replace(/^No Data\s*/,'')):'')).join(' · '):'No KPI result yet';
   return `<div class="prow s-${key}" data-person="${person.id}" style="cursor:pointer">
     <div class="pav">${liveEscape(person.i)}</div><div class="pmain">
       <div class="pnm">${liveEscape(person.n)} ${bdg(key)}${cmChip(person)}</div><div class="prole">${liveEscape(person.role)} · ${liveEscape(person.team)}</div>
@@ -4444,16 +4610,107 @@ document.addEventListener('click',e=>{
   if(pop&&pop.style.display!=='none'&&!pop.contains(e.target)&&!(e.target.closest&&e.target.closest('#bellBtn')))pop.style.display='none';
 });
 setInterval(cmFeedLoad,60000);
-function openLivePerson(id){
+/* ===== M&A Associate: per-client view of Deals Presented for the person panel and the Teams & People list.
+   Overview, Needs Attention and Early Warnings keep the old score. Status from the clients scored in the period (Not counted is left out):
+   Problem = every scored client Below target; Needs Attention = some but not all Below target; Exceptional = none Below target and at least one Exceptional/Outstanding; On Target = none Below target. ===== */
+const DP_KPI='Deals Presented per Client per Week';
+const isAssoc=person=>/^m&a associate$/i.test(person.bitrixTitle||'');
+const baPill=lv=>lv==='Outstanding'?'<span class="ba-pill o">Outstanding</span>':lv==='Exceptional'?'<span class="ba-pill e">Exceptional</span>':lv==='Target'?'<span class="ba-pill t">On target</span>':lv==='Below target'?'<span class="ba-pill b">Below target</span>':lv==='Not counted'?'<span class="ba-pill n">Not counted</span>':'<span style="color:var(--tx3)">—</span>';
+function paData(person){
+  const d=DATA.dealsPresented&&DATA.dealsPresented.data;if(!d)return null;
+  const a=d.associates.find(x=>x.bitrixId===person.bitrixId);if(!a)return null;
+  const weeks=d.weeks.filter(w=>!w.inProgress);if(!weeks.length)return null;
+  return {d,a,weeks};
+}
+function paStatus(r){
+  const scored=r.O+r.E+r.T+r.B;if(!scored)return null;
+  return r.B===scored?'problem':r.B>0?'attention':r.O+r.E>0?'exceptional':'ontrack';
+}
+function paSummary(r,unit){
+  const parts=[r.O&&`${r.O} Outstanding`,r.E&&`${r.E} Exceptional`,r.T&&`${r.T} On target`,r.B&&`${r.B} Below target`,r.N&&`${r.N} not counted`].filter(Boolean);
+  return parts.join(' · ')+` of ${r.n} ${unit}`;
+}
+function paSum(a,ws){
+  const t={O:0,E:0,T:0,B:0,N:0,n:0};
+  ws.forEach(w=>{const r=baWeekResult(a,w);if(r.away)return;['O','E','T','B','N','n'].forEach(k=>{t[k]+=r[k];});});
+  return t;
+}
+/* the latest finished week: this sets the badge and the line in the list */
+function paLatest(person){
+  const p=paData(person);if(!p)return null;
+  const w=p.weeks[p.weeks.length-1],r=paSum(p.a,[w]),key=paStatus(r);
+  return key?{key,summary:paSummary(r,'clients'),text:paSummary(r,'clients')+` (week of ${loiShortDay(w.start)})`,week:w.start}:null;
+}
+/* what the list and the headline show: the old score, with the Deals Presented result replaced by the per-client one */
+function paScores(person,scores){
+  if(!isAssoc(person))return scores;
+  const la=paLatest(person);if(!la)return scores;
+  return scores.map(x=>x.kpi===DP_KPI?{...x,key:la.key,text:la.text,sum:la.summary}:x);
+}
+function paDisplayKey(person){return headlineKey(paScores(person,person.scores||[]));}
+function paPanel(person){
+  const latest=paLatest(person),p=paData(person);if(!latest||!p)return null;
+  const {a,weeks}=p;
+  const months=[...new Set(weeks.map(w=>w.start.slice(0,7)))],years=[...new Set(months.map(m=>m.slice(0,4)))];
+  if(!S.pxYear||!years.includes(S.pxYear))S.pxYear=years[years.length-1];
+  const yearMonths=months.filter(m=>m.startsWith(S.pxYear));
+  if(!S.pxMonth||!yearMonths.includes(S.pxMonth))S.pxMonth=yearMonths[yearMonths.length-1];
+  const monthWeeks=weeks.filter(w=>w.start.slice(0,7)===S.pxMonth);
+  if(!S.pxWeek||!monthWeeks.some(w=>w.start===S.pxWeek))S.pxWeek=monthWeeks[monthWeeks.length-1].start;
+  const monthly=S.pxMode==='month';
+  const period=monthly?monthWeeks:monthWeeks.filter(w=>w.start===S.pxWeek);
+  const unit=monthly?'client-weeks':'clients';
+  const r=paSum(a,period),key=paStatus(r);
+  const label=monthly?parseISO(S.pxMonth+'-01').toLocaleDateString('en-US',{month:'long',year:'numeric'}):'week of '+loiShortDay(S.pxWeek);
+  const on=c=>c?'border-color:var(--acc);color:var(--tx)':'';
+  const monthName=m=>parseISO(m+'-01').toLocaleDateString('en-US',{month:'short'});
+  const link=(url,text)=>`<a class="srcl" href="${liveEscape(url)}" target="_blank" rel="noopener" data-src="1">${text} ${ic('link',11,2.2)}</a>`;
+  const picker=`<div class="fbar" style="flex-wrap:wrap;gap:8px;margin-top:14px"><span class="fl">${ic('cal',13,2)} View</span>
+      <button class="ctl ${!monthly?'on':''}" data-pxmode="week" style="${on(!monthly)}"><b>Weekly</b></button>
+      <button class="ctl ${monthly?'on':''}" data-pxmode="month" style="${on(monthly)}"><b>Monthly</b></button>
+      <span class="fl" style="margin-left:8px">Year</span>${years.map(y=>`<button class="ctl ${y===S.pxYear?'on':''}" data-pxyear="${y}" style="${on(y===S.pxYear)}"><b>${y}</b></button>`).join('')}
+      <span class="fl" style="margin-left:8px">Month</span>${yearMonths.map(m=>`<button class="ctl ${m===S.pxMonth?'on':''}" data-pxmonth="${m}" style="${on(m===S.pxMonth)}"><b>${liveEscape(monthName(m))}</b></button>`).join('')}
+      ${monthly?'':`<div style="flex-basis:100%;height:0"></div><span class="fl">Week of</span>${monthWeeks.map(w=>`<button class="ctl ${w.start===S.pxWeek?'on':''}" data-pxweek="${w.start}" style="${on(w.start===S.pxWeek)}"><b>${liveEscape(loiShortDay(w.start))}</b></button>`).join('')}`}</div>`;
+  const volTxt=c=>c.volume==='Low'?'Low volume'+(c.lowSince?' since '+liveEscape(c.lowSince):''):'Normal'+(c.volumeSet?'':' (not set)');
+  const asgTxt=c=>c.assignedOn?liveEscape(c.assignedOn):'Not in sheet';
+  const sub=t=>`<div style="font-size:11.5px;color:var(--tx3);line-height:1.35">${t}</div>`;
+  let clients;
+  if(monthly){
+    const cols=`<colgroup><col style="width:30%">${period.map(()=>`<col style="width:${Math.floor(70/period.length)}%">`).join('')}</colgroup>`;
+    clients=`<table class="tbl" style="margin-top:8px;table-layout:fixed;width:100%">${cols}<thead><tr><th>Client</th>${period.map(w=>`<th>${liveEscape(loiShortDay(w.start))}</th>`).join('')}</tr></thead><tbody>${
+      a.clients.map(c=>`<tr><td>${link(c.url,liveEscape(c.name))}${sub(volTxt(c)+' · assigned '+asgTxt(c))}</td>${period.map(w=>`<td>${baWeekResult(a,w).away?'<span style="color:var(--tx3)">On leave</span>':baPill(baLevel(c,w))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }else{
+    const w=period[0],away=baWeekResult(a,w).away;
+    const groups=['Below target','Not counted','Target','Exceptional','Outstanding'];
+    const idx=p.d.weeks.findIndex(x=>x.start===w.start);
+    const items=a.clients.map(c=>({c,lv:baLevel(c,w)})).filter(x=>x.lv);
+    clients=away?'<p style="font-size:13px;color:var(--tx2);margin:8px 0 0">On approved leave this week. Not scored.</p>'
+      :`<table class="tbl" style="margin-top:8px;table-layout:fixed;width:auto"><colgroup><col style="width:190px"><col style="width:150px"><col style="width:105px"><col style="width:130px"><col style="width:90px"><col style="width:90px"></colgroup><thead><tr><th>Client</th><th>Volume</th><th>Assigned</th><th>${liveEscape(loiShortDay(w.start))}</th><th>Presented</th><th>Accepted</th></tr></thead><tbody>${
+        [...items].sort((x,y)=>groups.indexOf(x.lv)-groups.indexOf(y.lv)||x.c.name.localeCompare(y.c.name)).map(x=>`<tr><td>${link(x.c.url,liveEscape(x.c.name))}</td><td>${volTxt(x.c)}</td><td>${asgTxt(x.c)}</td><td>${baPill(x.lv)}</td><td>${x.c.weekly[idx]}</td><td>${x.c.weeklyAccepted[idx]}</td></tr>`).join('')}</tbody></table>`;
+  }
+  const starts=new Set(period.map(w=>w.start));
+  const deals=a.clients.flatMap(c=>c.deals.filter(x=>starts.has(x.week)).map(x=>({...x,client:c.name}))).sort((x,y)=>x.day<y.day?1:-1);
+  const dealsBox=`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:13px;color:var(--tx2)">Deals presented (${deals.length})</summary>${deals.length?sheetTable(['Deal (opens in Bitrix)','Client','Presented on','Accepted','Stage'],deals.map(x=>[link(x.url,'Deal #'+liveEscape(x.id)),liveEscape(x.client),x.day,x.accepted?'Yes':'No',liveEscape(String(x.stage).replace(/_/g,' ').toLowerCase())])):'<p style="font-size:13px;color:var(--tx2)">None in this period.</p>'}</details>`;
+  const how=`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--tx2)">How this is scored</summary><p style="font-size:12.5px;color:var(--tx3);margin:6px 0 0;line-height:1.55">Each client is scored every week. <b>Outstanding</b> = more than 4 presented or more than 3 accepted · <b>Exceptional</b> = more than 2 presented or more than 2 accepted · <b>On target</b> = 2 presented or 1 accepted · <b>Below target</b> = anything under that. The person's status: <b>Problem</b> when every scored client is Below target, <b>Needs Attention</b> when some but not all are, and <b>Exceptional</b> or <b>On Target</b> when none is. Low volume clients are counted in the total, but a miss shows as Not counted, not Below target. A client with no volume set, or tagged Medium, is scored as Normal. A client is scored from the Monday on or after the date it was assigned to this person (assignment sheet, Active tab); a client that is not in the sheet is scored from the start of the window. A week spent entirely on approved leave is not scored. A deal is presented in the week of its Presented Date, and accepted when it moved straight from Video Presentation to Broker Intro Call, Seller Call, IOI Stage or LOI Stage; deals auto-axed because the partner did not respond are not counted.</p></details>`;
+  const sameAsHeader=!monthly&&S.pxWeek===latest.week;
+  const html=`${picker}<div style="margin-top:18px;font-size:13.5px;font-weight:620">Clients · ${liveEscape(label)}</div>${clients}
+    ${sameAsHeader?'':`<p style="font-size:12.5px;color:var(--tx3);margin:10px 0 0">The badge at the top shows the latest finished week (week of ${liveEscape(loiShortDay(latest.week))}).</p>`}${dealsBox}${how}`;
+  return {latest,html,pickedKey:key||'nodata',pickedText:key?paSummary(r,unit)+` (${label})`:`No Data (${label})`};
+}
+function openLivePerson(id,keep){
   const person=PEOPLE.find(entry=>entry.id===id);if(!person)return;
+  if(!keep){S.pxMode='week';S.pxYear=null;S.pxMonth=null;S.pxWeek=null;}
   S.openPerson=id;
   SCORE_SINK=[];
   const cards=cardsFor(person);
   const scores=SCORE_SINK;SCORE_SINK=null;
-  const key=headlineKey(scores);
+  const pa=isAssoc(person)?paPanel(person):null;
+  const shown=paScores(person,scores);
+  const key=headlineKey(shown);
+  const rowScores=pa?shown.map(x=>x.kpi===DP_KPI?{...x,key:pa.pickedKey,text:pa.pickedText}:x):shown;
   const headline=scores.length
     ?`<div class="sec"><div class="card cp"><div style="font-size:15px;font-weight:620">KPI score: ${liveEscape(ST[key].l)}</div>
-      ${sheetTable(['KPI','Result','Basis'],scores.map(x=>[liveEscape(x.kpi)+`<span class="cmk" data-cmk="${liveEscape(x.kpi)}"></span>`,bdg(x.key),liveEscape(x.text)]))}
+      ${sheetTable(['KPI','Result','Basis'],rowScores.map(x=>[liveEscape(x.kpi),bdg(x.key),liveEscape(x.text)]))}${pa?pa.html:''}
       <p style="font-size:12.5px;color:var(--tx3);margin:10px 0 0">The score is the result for the latest full period of each KPI, using the rules shown on each card below${scores.length>1?'; with more than one KPI, the lowest result sets the badge':''}. "No Data" means there is nothing to score yet, such as an unfinished period or no activity. ${liveEscape(winText())}.</p>
       <p style="font-size:13.5px;color:var(--tx2)">Bitrix contractor ID: ${liveEscape(person.bitrixId)} · ${liveEscape(person.bitrixTitle||'(title not set)')}</p></div></div>`
     :`<div class="sec"><div class="card cp"><div style="font-size:15px;font-weight:620">KPI score: No Data</div>
@@ -4819,12 +5076,6 @@ document.addEventListener('click',e=>{
   if(g('#sortBtn')){showPop(g('#sortBtn'),sortPop());return;}
   if(g('#roleBtn')){showPop(g('#roleBtn'),rolePop());return;}
   if(g('#lpRoleBtn')){showPop(g('#lpRoleBtn'),lpRolePop());return;}
-  if(g('#lpDateBtn')){showPop(g('#lpDateBtn'),lpDatePop());return;}
-  if(g('#lpApply')){
-    let a=document.getElementById('lp1').value,b=document.getElementById('lp2').value;
-    if(!a||!b){toast('Pick both a start and an end date','info');return;}
-    if(a>b){const t=a;a=b;b=t;}
-    S.lpFrom=a;S.lpTo=b;S.lpPreset='Custom';hidePop();render();toast(`Showing results for ${a} to ${b}`,'cal');return;}
   if(g('#phDateBtn')){showPop(g('#phDateBtn'),phDatePop());return;}
   if(g('#phApply')){
     let a=document.getElementById('ph1').value,b=document.getElementById('ph2').value;
@@ -4833,14 +5084,8 @@ document.addEventListener('click',e=>{
     if(b>boardToday())b=boardToday();
     setPipelineRange(a,b,'Custom');return;}
   if(g('[data-phpreset]')){const k=g('[data-phpreset]').dataset.phpreset,[f,t]=phRange(k);setPipelineRange(f,t,k);return;}
-  if(g('#lbDateBtn')){showPop(g('#lbDateBtn'),lbDatePop());return;}
   if(g('#lbSortBtn')){showPop(g('#lbSortBtn'),lbSortPop());return;}
   if(g('#kpiRetry')){retryKpis();toast('Reading the missing KPIs again','refresh');return;}
-  if(g('#lbApply')){
-    let a=document.getElementById('lb1').value,b=document.getElementById('lb2').value;
-    if(!a||!b){toast('Pick both a start and an end date','info');return;}
-    if(a>b){const t=a;a=b;b=t;}
-    S.bFrom=a;S.bTo=b;S.bPreset='Custom';hidePop();render();toast(`Board showing ${a} to ${b}`,'cal');return;}
   if(g('#boardDateBtn')){showPop(g('#boardDateBtn'),boardDatePop());return;}
   if(g('#applyBoardRange')){
     const a=document.getElementById('b1').value,b=document.getElementById('b2').value;
@@ -4860,7 +5105,7 @@ document.addEventListener('click',e=>{
     hidePop();renderTop();render();toast(`Showing ${fmtRange(f,t)}`,'cal');return;}
   if(g('#dwx2')){document.getElementById('dw').classList.remove('on');document.getElementById('scrim').classList.remove('on');return;}
 
-  const el=g('[data-lbsort],[data-qwin],[data-lbmonth],[data-lbpreset],[data-lprole],[data-lppreset],[data-nav],[data-date],[data-cmp],[data-team],[data-team2],[data-person],[data-person2],[data-month],[data-byear],[data-exp],[data-expperson],[data-demo],[data-jump],[data-clearf],[data-sort],[data-pmode],[data-brole],[data-boardperson],[data-guide],[data-bdate],[data-editkpi],[data-kstat],[data-ksave],[data-kedit],[data-deact],[data-react],[data-rm]');
+  const el=g('[data-lbsort],[data-qwin],[data-lbmonth],[data-bamode],[data-baweek],[data-bamonth],[data-bayear],[data-dpyear],[data-dpmonth],[data-dpweek],[data-dpdefault],[data-pxmode],[data-pxyear],[data-pxmonth],[data-pxweek],[data-lbpreset],[data-lprole],[data-lppreset],[data-bonustab],[data-nav],[data-date],[data-cmp],[data-team],[data-team2],[data-person],[data-person2],[data-month],[data-byear],[data-exp],[data-expperson],[data-demo],[data-jump],[data-clearf],[data-sort],[data-pmode],[data-brole],[data-boardperson],[data-guide],[data-bdate],[data-editkpi],[data-kstat],[data-ksave],[data-kedit],[data-deact],[data-react],[data-rm]');
   if(!el){if(!g('#pop'))hidePop();return;}
   const d=el.dataset;
 
@@ -4876,8 +5121,9 @@ document.addEventListener('click',e=>{
     return;}
   if(d.clearf){S.team='All teams';S.person='All people';S.statusFilter=null;S.search='';
     S.lpRole=null;S.boardRole=null;S.boardPerson=null;S.sort='status';S.boardSort='worst';
-    S.lpPreset=LP_LATEST;S.lpFrom=null;S.lpTo=null;
+    S.lpPreset=LP_LATEST;S.lpFrom=null;S.lpTo=null;S.dpMonth=null;
     render();renderTop();return;}
+  if(d.bonustab){S.bonusTab=d.bonustab;render();return;}
   if(d.nav){S.view=d.nav;S.search='';S.statusFilter=null;document.getElementById('content').scrollTop=0;renderTop();render();hidePop();return;}
   if(d.date){
     const [f,t]=rangeFor(d.date);
@@ -4895,6 +5141,18 @@ document.addEventListener('click',e=>{
   if(d.lbsort){S.boardSort=d.lbsort;hidePop();render();return;}
   if(d.qwin){hidePop();setWindow(d.qwin);return;}
   if(d.lbmonth){S.lbMonth=d.lbmonth;render();return;}
+  if(d.dpyear){S.dpYear=d.dpyear;S.dpMonth=null;render();return;}
+  if(d.dpmonth){S.dpYear=d.dpmonth.slice(0,4);S.dpMonth=d.dpmonth;const y=+d.dpmonth.slice(0,4),m=+d.dpmonth.slice(5,7);dpApply(d.dpfor,d.dpmonth+'-01',iso(new Date(y,m,0)));return;}
+  if(d.dpdefault){if(d.dpfor==='lp'){S.lpPreset=LP_LATEST;S.lpFrom=null;S.lpTo=null;}else{S.bPreset='Last 15 working days';S.bFrom=null;S.bTo=null;}S.dpMonth=null;render();return;}
+  if(d.dpweek){dpApply(d.dpfor,d.dpweek,addIsoDays(d.dpweek,6));return;}
+  if(d.pxmode){S.pxMode=d.pxmode;openLivePerson(S.openPerson,true);return;}
+  if(d.pxyear){S.pxYear=d.pxyear;S.pxMonth=null;S.pxWeek=null;openLivePerson(S.openPerson,true);return;}
+  if(d.pxmonth){S.pxMonth=d.pxmonth;S.pxWeek=null;openLivePerson(S.openPerson,true);return;}
+  if(d.pxweek){S.pxWeek=d.pxweek;openLivePerson(S.openPerson,true);return;}
+  if(d.bamode){S.baMode=d.bamode;render();return;}
+  if(d.baweek){S.baWeek=d.baweek;render();return;}
+  if(d.bayear){S.baYear=d.bayear;S.baMonth=null;S.baWeek=null;render();return;}
+  if(d.bamonth){S.baMonth=d.bamonth;S.baWeek=null;render();return;}
   if(d.lbpreset){S.bPreset=d.lbpreset;S.bFrom=null;S.bTo=null;hidePop();render();toast(`Board showing ${d.lbpreset.toLowerCase()}`,'cal');return;}
   if(d.boardperson){S.boardPerson=S.boardPerson===d.boardperson?null:d.boardperson;render();
     const row=document.querySelector(`tr[data-boardperson="${d.boardperson}"]`);if(row&&S.boardPerson)row.scrollIntoView({block:'nearest'});return;}
