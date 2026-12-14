@@ -4649,7 +4649,8 @@ function paScores(person,scores){
 }
 function paDisplayKey(person){return headlineKey(paScores(person,person.scores||[]));}
 function paPanel(person){
-  const latest=paLatest(person),p=paData(person);if(!latest||!p)return null;
+  const p=paData(person);if(!p)return null;
+  const latest=paLatest(person)||{week:p.weeks[p.weeks.length-1].start}; /* a week with nothing to score (for example on leave) still lets you look at the other weeks */
   const {a,weeks}=p;
   const months=[...new Set(weeks.map(w=>w.start.slice(0,7)))],years=[...new Set(months.map(m=>m.slice(0,4)))];
   if(!S.pxYear||!years.includes(S.pxYear))S.pxYear=years[years.length-1];
@@ -4695,7 +4696,8 @@ function paPanel(person){
   const sameAsHeader=!monthly&&S.pxWeek===latest.week;
   const html=`${picker}<div style="margin-top:18px;font-size:13.5px;font-weight:620">Clients · ${liveEscape(label)}</div>${clients}
     ${sameAsHeader?'':`<p style="font-size:12.5px;color:var(--tx3);margin:10px 0 0">The badge at the top shows the latest finished week (week of ${liveEscape(loiShortDay(latest.week))}).</p>`}${dealsBox}${how}`;
-  return {latest,html,pickedKey:key||'nodata',pickedText:key?paSummary(r,unit)+` (${label})`:`No Data (${label})`};
+  const onLeave=!monthly&&baWeekResult(a,period[0]).away;
+  return {latest,html,pickedKey:key||'nodata',pickedText:key?paSummary(r,unit)+` (${label})`:onLeave?`On leave (${label})`:`No Data (${label})`};
 }
 function openLivePerson(id,keep){
   const person=PEOPLE.find(entry=>entry.id===id);if(!person)return;
