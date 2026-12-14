@@ -3285,9 +3285,10 @@ function sellerCallsCard(person){
     <p style="font-size:12.5px;color:var(--tx3);margin:10px 0 0">Source: Bitrix deals (Seller Call stage, Coordinating Seller Call activity and Seller Call Completed Date).</p></div></div>`;
   if(!d)return wrap(`<p style="font-size:13.5px;color:var(--tx2)">${liveEscape(slowNote(L,'Seller call data has not loaded.'))}</p>`);
   if(!a)return wrap('<p style="font-size:13.5px;color:var(--tx2)">This person is not on the roster for this KPI.</p>');
-  const weeks=d.weeks,counted=weeks.map((w,i)=>i).filter(i=>!weeks[i].inProgress&&!weekAway(a.bitrixId,weeks[i]));
+  const weeks=d.weeks,before=i=>Boolean(a.scoredFrom)&&weeks[i].start<a.scoredFrom; /* weeks before they started as a coordinator */
+  const counted=weeks.map((w,i)=>i).filter(i=>!weeks[i].inProgress&&!before(i)&&!weekAway(a.bitrixId,weeks[i]));
   const last=counted[counted.length-1];
-  const zoneAt=i=>weeks[i].inProgress?'In progress':weekAway(a.bitrixId,weeks[i])?'On leave':sellerZone(a.weekly[i]);
+  const zoneAt=i=>before(i)?'Not scored (before start)':weeks[i].inProgress?'In progress':weekAway(a.bitrixId,weeks[i])?'On leave':sellerZone(a.weekly[i]);
   const status=last==null?(weeks.some(w=>w.inProgress)?'In progress':'No Data'):sellerZone(a.weekly[last]);
   noteScore('Completed Booked Seller Calls per Week',status);
   noteSeries('Completed Booked Seller Calls per Week','week',weeks.map((w,i)=>({label:loiShortDay(w.start),iso:w.start,text:zoneAt(i)})));
@@ -3884,7 +3885,7 @@ function provSellerCalls(person,days){
   const m=new Map();a.deals.forEach(x=>m.set(x.day,(m.get(x.day)||0)+1));
   const cells=days.map(day=>{const n=m.get(day)||0;if(n)return {s:'hit',tip:`${n} completed booked seller call${n>1?'s':''}`};const away=leaveOn(person.bitrixId,day);return away?LEAVE(`On approved leave (${away}). Not scored.`):NA('None that day');});
   let of=0,hit=0;
-  d.weeks.forEach((w,i)=>{if(w.inProgress||w.end<days[0]||w.start>days[days.length-1]||weekAway(a.bitrixId,w))return;of++;if(a.weekly[i]>=4)hit++;});
+  d.weeks.forEach((w,i)=>{if(w.inProgress||w.end<days[0]||w.start>days[days.length-1]||weekAway(a.bitrixId,w)||(a.scoredFrom&&w.start<a.scoredFrom))return;of++;if(a.weekly[i]>=4)hit++;});
   const n=sumOf(days,x=>m.get(x)||0);
   return {kpi:'Completed Booked Seller Calls per Week',rule:'At least 4 completed booked seller calls a week (Exceptional 5+). A green square is a day a call was completed; the hit rate counts finished weeks with 4 or more.',rowHead:'Measure',rows:[{label:'Completed booked seller calls',cells,tot:String(n)}],totHead:'Completed',sums:[{h:'Completed',v:n},{h:'Weekly target',v:4}],hit,of};
 }

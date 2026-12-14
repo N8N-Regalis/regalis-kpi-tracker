@@ -14,13 +14,24 @@ const DEFAULT_WEEKS = 8;
 const MAX_WEEKS = 60;
 const HISTORY_LOOKBACK_DAYS = 365;
 const coordinatorTitle = /^m&a coordinator$/i;
-/* Not tracked yet (decided 2026-11-23): new coordinators with no completed calls. Remove a name here to start scoring them. */
-const NOT_TRACKED_YET = [/^christyl neri$/i, /^justin joyce concepcion$/i];
+/* Start dates (given 2026-12-10): these three started as M&A Coordinator on 2026-11-30 (corrected 2026-12-14). Calls before that day are not counted, and a
+   week is scored from the Monday on or after the start date (so the first scored week is the one starting 2026-11-30). Add a name
+   and a date here to hold back any other new coordinator; everyone not listed is counted from the start of the range. */
+const START_DATES = [
+  { rx: /^angeline villar obtina$/i, day: '2026-11-30' },
+  { rx: /^christyl neri$/i, day: '2026-11-30' },
+  { rx: /^justin joyce concepcion$/i, day: '2026-11-30' }
+];
+const mondayOnOrAfter = day => (mondayOf(day) === day ? day : addDays(mondayOf(day), 7));
+const startOf = name => (START_DATES.find(entry => entry.rx.test(name)) || {}).day || null;
 
 async function calculate({ from: rangeFrom, to }) {
   const from = mondayOf(rangeFrom);
   const users = await listPaged('user.get', { FILTER: { ACTIVE: true } }, listItems);
-  const coordinators = new Map(users.filter(user => coordinatorTitle.test(user.WORK_POSITION || '') && !NOT_TRACKED_YET.some(rx => rx.test(fullName(user)))).map(user => [String(user.ID), { bitrixId: String(user.ID), name: fullName(user), deals: [] }]));
+  const coordinators = new Map(users.filter(user => coordinatorTitle.test(user.WORK_POSITION || '')).map(user => {
+    const startsOn = startOf(fullName(user));
+    return [String(user.ID), { bitrixId: String(user.ID), name: fullName(user), startsOn, scoredFrom: startsOn ? mondayOnOrAfter(startsOn) : null, deals: [] }];
+  }));
   const nameOf = new Map(users.map(user => [String(user.ID), fullName(user)]));
 
   /* deals with a Seller Call Completed Date in the range (the date comes back as a timestamp, so the calendar date is read from the text) */
@@ -50,6 +61,7 @@ async function calculate({ from: rangeFrom, to }) {
     if (!owner) { skipped.noCoordinatingActivity++; continue; }
     const coordinator = coordinators.get(owner);
     if (!coordinator) { const name = nameOf.get(owner) || `User ${owner}`; skipped.notACoordinator[name] = (skipped.notACoordinator[name] || 0) + 1; continue; }
+    if (coordinator.startsOn && deal.day < coordinator.startsOn) continue; /* before they started as a coordinator */
     coordinator.deals.push({ id: deal.id, day: deal.day, week: mondayOf(deal.day), stage: deal.stage, url: `${portal}/crm/deal/details/${deal.id}/` });
   }
 
@@ -59,6 +71,8 @@ async function calculate({ from: rangeFrom, to }) {
   const rows = [...coordinators.values()].map(coordinator => ({
     bitrixId: coordinator.bitrixId,
     name: coordinator.name,
+    startsOn: coordinator.startsOn,
+    scoredFrom: coordinator.scoredFrom,
     weekly: weeks.map(week => coordinator.deals.filter(deal => deal.week === week.start).length),
     total: coordinator.deals.length,
     deals: coordinator.deals.sort((a, b) => (a.day < b.day ? 1 : -1))
