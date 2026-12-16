@@ -5,7 +5,7 @@ const { TIME_ZONE, etDay, addDays, toUtc, listPaged, listItems, chunk, fullName,
 /* Valuation and proposal output per working day (Score Card Mapping KPIs 3, 4 and 7):
    - Valuation Reviews per Day (Valuation Team Lead): deals moved out of Valuation Model For Review to Video Presentation or Axed
    - Valuation Models Built per Day (Financial Analyst): deals moved out of Valuation Modeling to Valuation Model For Review or Axed,
-     credited to the person the "Valuation Modeling" activity was assigned to
+     credited to the person the "Valuation Modeling" activity was assigned to (the activity need not be ticked as done)
    - Proposal Videos per Day (Proposal Specialist): "Video Presentation" activities completed, credited to the activity's responsible person
    Cutoff: work that arrives after 4:00 PM ET (or on a weekend or US holiday) is assessed on the next working day.
    A day below the goal is a "KPI gap" only when work was left unfinished (more arrived than was done). If everything that arrived was done, it is "low volume". */
@@ -69,7 +69,7 @@ async function calculate({ from, to }) {
   const warmStart = addDays(from, -WARMUP_DAYS);
   const [users, modelingActs, videoActs, reviewEntries] = await Promise.all([
     listPaged('user.get', { FILTER: { ACTIVE: true } }, listItems),
-    activities('Valuation Modeling', warmStart),
+    activities('Valuation Modeling', addDays(warmStart, -21)), /* a deal can be sent back and finished weeks after its activity was created */
     activities('Video Presentation', warmStart),
     entriesInto([STAGE.REVIEW], warmStart)
   ]);
@@ -77,7 +77,7 @@ async function calculate({ from, to }) {
   const roster = { reviews: people('reviews'), models: people('models'), videos: people('videos') };
 
   const dealIds = new Set([
-    ...modelingActs.filter(a => a.COMPLETED === 'Y').map(a => String(a.OWNER_ID)),
+    ...modelingActs.filter(a => roster.models.some(p => p.bitrixId === String(a.RESPONSIBLE_ID))).map(a => String(a.OWNER_ID)),
     ...videoActs.map(a => String(a.OWNER_ID)),
     ...reviewEntries.map(entry => String(entry.OWNER_ID))
   ]);
@@ -90,24 +90,44 @@ async function calculate({ from, to }) {
   const modelBuilt = new Map(roster.models.map(p => [p.bitrixId, tally()]));
   const modelExcluded = new Map(roster.models.map(p => [p.bitrixId, 0]));
   const modelPending = new Map(roster.models.map(p => [p.bitrixId, new Map()]));
+  /* a deal's modeling activities in the order they were created: a move out of Valuation Modeling belongs to the latest activity created before it */
+  const actsByDeal = new Map();
+  for (const act of modelingActs) {
+    const key = String(act.OWNER_ID);
+    if (!actsByDeal.has(key)) actsByDeal.set(key, []);
+    actsByDeal.get(key).push(act);
+  }
+  for (const list of actsByDeal.values()) list.sort((a, b) => new Date(a.CREATED) - new Date(b.CREATED));
+  const builtSeen = new Set(); /* one build per deal per working day */
   for (const act of modelingActs) {
     const person = String(act.RESPONSIBLE_ID);
     if (!modelArrivals.has(person)) continue;
     const arrivedOn = assessedOn(act.CREATED);
     bump(modelArrivals.get(person), arrivedOn);
     let status = 'open'; /* open, other (moved where it does not count), or the day it was finished */
-    if (act.COMPLETED === 'Y') {
-      const rows = history.get(String(act.OWNER_ID)) || [];
-      const exit = rows.find(row => new Date(row.CREATED_TIME) >= new Date(act.CREATED) && row.STAGE_ID !== STAGE.MODELING);
-      if (exit) {
-        const day = completedOn(exit.CREATED_TIME);
-        const counts = exit.STAGE_ID === STAGE.REVIEW || exit.STAGE_ID === STAGE.AXED;
-        status = counts ? day : 'other';
-        if (day >= from && day <= to) {
-          if (counts) bump(modelBuilt.get(person), day);
-          else modelExcluded.set(person, modelExcluded.get(person) + 1);
+    /* credited on the stage move alone (the activity need not be ticked as done). Every move out of Valuation Modeling to
+       Review or Axed counts, once per deal per day. A move back to the M&A Associate (New) or to Action Required does not count,
+       so a deal sent back and returned to Modeling is counted once, when it finally leaves Modeling for Review or Axed. */
+    {
+      const dealId = String(act.OWNER_ID);
+      const rows = history.get(dealId) || [];
+      const list = actsByDeal.get(dealId) || [];
+      const next = list[list.indexOf(act) + 1];
+      const start = new Date(act.CREATED), end = next ? new Date(next.CREATED) : null;
+      rows.forEach((row, index) => {
+        const at = new Date(row.CREATED_TIME);
+        if (at < start || (end && at >= end) || index === 0 || rows[index - 1].STAGE_ID !== STAGE.MODELING || row.STAGE_ID === STAGE.MODELING) return;
+        const day = completedOn(row.CREATED_TIME);
+        const counts = row.STAGE_ID === STAGE.REVIEW || row.STAGE_ID === STAGE.AXED;
+        if (counts) {
+          if (status === 'open' || status === 'other') status = day;
+          const seen = `${dealId}|${day}`;
+          if (day >= from && day <= to && !builtSeen.has(seen)) { builtSeen.add(seen); bump(modelBuilt.get(person), day); }
+        } else {
+          if (status === 'open') status = 'other';
+          if (day >= from && day <= to) modelExcluded.set(person, modelExcluded.get(person) + 1);
         }
-      }
+      });
     }
     if (!(status !== 'open' && status !== 'other' && status <= arrivedOn)) addPending(modelPending.get(person), arrivedOn, { d: String(act.OWNER_ID), t: act.CREATED, s: status });
   }
@@ -158,7 +178,7 @@ async function calculate({ from, to }) {
     notes: [
       'Work that arrives after 4:00 PM ET, or on a weekend, is assessed on the next working day. Completions on a weekend count on the next working day.',
       'Reviews are credited to the Valuation Team Lead role, because Bitrix does not assign a review to a person. Models and videos are credited to the person the Bitrix activity is assigned to.',
-      'A model counts only when the deal moves out of Valuation Modeling to Valuation Model For Review or Axed. Deals sent back to the M&A Associate or to Action Required are not counted.',
+      'A model counts only when the deal moves out of Valuation Modeling to Valuation Model For Review or Axed. The Valuation Modeling activity does not have to be ticked as done. A deal counts once per day, and a deal sent back and later finished counts when it finally moves to Review or Axed. Deals sent back to the M&A Associate or to Action Required are not counted.',
       'A day below the goal is a KPI gap only when more arrived than was done, so work was left unfinished. If everything that arrived was done, the day shows "Low volume". Days with no arrivals show "No work arrived".',
       'Videos are counted when the "Video Presentation" activity is marked done, on the day it was last updated.',
       'US holidays are not working days: no goal is set for them and work arriving then is assessed on the next working day.'
