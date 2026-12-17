@@ -3660,11 +3660,11 @@ function valuationOutputCard(person){
       k==='videos'?(e.high>=4?'Yes (4+ days at '+g.exceptional+'+)':'No'):'—']);
     const head=['Week of','Working days','Days at or above '+g.goal,'KPI gap days','Average per day','Total']+'';
     const total=daily.reduce((s,x)=>s+x.built,0);
-    const intro={reviews:'Deals moved out of Valuation Model For Review to Video Presentation or Axed. Credited to the Valuation Team Lead role. Exceptional: 80 or more a day · Target: 60 or more · Below target: under 60.',
+    const intro={reviews:'Deals moved out of Valuation Model For Review to Video Presentation, Seller Call or Axed. Credited to the Valuation Team Lead role. Exceptional: 80 or more a day · Target: 60 or more · Below target: under 60.',
       models:'Deals moved out of Valuation Modeling to Valuation Model For Review or Axed, credited to the Financial Analyst the Valuation Modeling activity is assigned to. Deals sent back to the M&A Associate or to Action Required are not counted'+(p.notCounted!=null?` (${p.notCounted} in this range)`:'')+'. Exceptional: 30 or more a day · Target: 20 or more · Below target: under 20.',
       videos:'"Video Presentation" activities marked done, credited to the Proposal Specialist they are assigned to. Exceptional: 21 or more a day for 4 or more days in a week · Target: 15 to 20 · Below target: under 15.'}[k];
     return `<div style="margin-top:14px;font-size:13.5px;font-weight:620">${liveEscape(g.name)}</div>
-      <p style="font-size:12.5px;color:var(--tx3);margin:4px 0 0">${intro} A day below ${g.goal} is a KPI gap only when work was left unfinished (more arrived by 4 PM than was done). If everything that arrived was done, it shows Low volume.${leaveN?` ${leaveN} working day${leaveN===1?'':'s'} in this range ${leaveN===1?'is':'are'} on approved leave (OOO Tracker) and not scored.`:''}${away?' This person is on leave now, so the score shows the result of the last finished week they worked until they are back. The table below shows the last day they worked.':''}</p>
+      <p style="font-size:12.5px;color:var(--tx3);margin:4px 0 0">${intro} ${k==='reviews'?`A day below ${g.goal} is a KPI gap only when a deal that reached Valuation Model For Review by 4 PM (that day or an earlier day) was still waiting there at the end of the day. Deals that arrive after 4 PM count for the next working day. If none was left, it shows Low volume.`:`A day below ${g.goal} is a KPI gap only when work was left unfinished (more arrived by 4 PM than was done). If everything that arrived was done, it shows Low volume.`}${leaveN?` ${leaveN} working day${leaveN===1?'':'s'} in this range ${leaveN===1?'is':'are'} on approved leave (OOO Tracker) and not scored.`:''}${away?' This person is on leave now, so the score shows the result of the last finished week they worked until they are back. The table below shows the last day they worked.':''}</p>
       ${sheetTable([away?'Last day worked':'Last full working day','Done','Arrived by 4 PM','Zone','Result','Average per day (range)'],
         [last?[liveEscape(loiShortDay(last.day)),last.built,last.arrived,zone(last.built),result(last),daily.length?Math.round(total/daily.length*10)/10:'—']:['—','—','—',away?'On leave':pending,'—','—']])}
       ${sheetTable(['Week of','Working days','Days at or above '+g.goal,'KPI gap days','Average per day','Total',k==='videos'?'Sustained Exceptional week':'—'],weekRows)}
@@ -3994,8 +3994,8 @@ function provValuation(person,days){
     const cells=days.map(day=>{const e=m.get(day);if(!e)return NA('Not a working day with data');
       const away=leaveOn(person.bitrixId,day);if(away)return LEAVE(`On approved leave (${away}). Not scored.`);
       if(e.state==='met')return {s:'hit',tip:`${e.built} done (goal ${g.goal}) · ${e.arrived} arrived by 4 PM`};
-      if(e.state==='gap')return {s:'miss',tip:`${e.built} done, below the goal of ${g.goal} · ${e.arrived} arrived by 4 PM`};
-      if(e.state==='low')return NA(`Low volume: ${e.built} done, everything that arrived (${e.arrived}) was done. Not a gap.`);
+      if(e.state==='gap')return {s:'miss',tip:`${e.built} done, below the goal of ${g.goal} · ${e.arrived} arrived by 4 PM`+(e.left!=null?` · ${e.left} that arrived by 4 PM still waiting at the end of the day`:'')};
+      if(e.state==='low')return NA(e.left!=null?`Low volume: ${e.built} done, and nothing that arrived by 4 PM was left waiting. Not a gap.`:`Low volume: ${e.built} done, everything that arrived (${e.arrived}) was done. Not a gap.`);
       return NA('No work arrived');});
     const counted=days.filter(x=>!leaveOn(person.bitrixId,x));
     const done=sumOf(counted,x=>(m.get(x)||{}).built||0),withData=counted.filter(x=>m.get(x)).length;
