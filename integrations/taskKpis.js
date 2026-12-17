@@ -22,7 +22,9 @@ const DEFS = [
   { id: 'automation_tasks', name: 'Automation Tasks On Time', role: 'Assistant Operations Manager (Automations)', title: /^assistant operations manager \(automations\)$/i, group: 5, kind: 'onTime' },
   { id: 'deploy_time', name: 'Days to Deploy an Automation', role: 'Automations Engineer', title: /^automations engineer$/i, group: 5, kind: 'deploy' },
   { id: 'daily_tasks', name: 'Daily Tasks Completed', role: 'Operations Associate (Automations)', title: /^operations associate$/i, group: 5, kind: 'daily', participants: true },
-  { id: 'audit_tasks', name: 'Audit Tasks On Time', role: 'Assistant Operations Manager (Auditing)', title: /^assistant operations manager \(auditing\)$/i, group: 19, kind: 'onTime' },
+  /* the Auditing project up to Nov 26 2026, the Automation project from Nov 27 2026 (when this role began logging its work there); a task counts by its deadline day */
+  { id: 'audit_tasks', name: 'Audit Tasks On Time', role: 'Assistant Operations Manager (Auditing)', title: /^assistant operations manager \(auditing\)$/i, group: 19, kind: 'onTime',
+    sources: [{ group: 19, to: '2026-11-26' }, { group: 5, from: '2026-11-27' }] },
   { id: 'hr_turnaround', name: 'HR Tasks Turnaround', role: 'Talent Assistant', title: /^talent assistant$/i, group: 9, kind: 'onTime' }
 ];
 
@@ -75,11 +77,11 @@ async function getUsers() {
   return users.map(user => ({ id: String(user.ID), name: [user.NAME, user.SECOND_NAME && user.SECOND_NAME !== user.NAME ? user.SECOND_NAME : '', user.LAST_NAME].filter(Boolean).join(' ').trim(), title: user.WORK_POSITION || '' }));
 }
 
-async function fetchTasks(def, ids, fromDay) {
+async function fetchGroupTasks(def, group, ids, fromDay) {
   const field = def.kind === 'onTime' ? 'DEADLINE' : def.kind === 'deploy' ? 'CLOSED_DATE' : 'CREATED_DATE';
   const ask = role => listAll('tasks.task.list', {
-    filter: { GROUP_ID: def.group, [role]: ids, [`>=${field}`]: addDays(fromDay, -1) },
-    select: ['ID', 'TITLE', 'RESPONSIBLE_ID', 'ACCOMPLICES', 'STATUS', 'DEADLINE', 'CREATED_DATE', 'CLOSED_DATE', 'COMMENTS_COUNT'],
+    filter: { GROUP_ID: group, [role]: ids, [`>=${field}`]: addDays(fromDay, -1) },
+    select: ['ID', 'TITLE', 'GROUP_ID', 'RESPONSIBLE_ID', 'ACCOMPLICES', 'STATUS', 'DEADLINE', 'CREATED_DATE', 'CLOSED_DATE', 'COMMENTS_COUNT'],
     order: { ID: 'ASC' }
   }, 'tasks');
   const tasks = await ask('RESPONSIBLE_ID');
@@ -87,6 +89,25 @@ async function fetchTasks(def, ids, fromDay) {
   const seen = new Set(tasks.map(task => String(task.id)));
   (await ask('ACCOMPLICE')).forEach(task => { if (!seen.has(String(task.id))) tasks.push(task); });
   return tasks;
+}
+
+/* a KPI can read several projects, each for its own window of deadline days (inclusive); without `sources` it reads def.group only */
+async function fetchTasks(def, ids, fromDay) {
+  const sources = def.sources || [{ group: def.group }];
+  const all = [], seen = new Set();
+  for (const source of sources) {
+    const rows = await fetchGroupTasks(def, source.group, ids, fromDay);
+    for (const task of rows) {
+      if (seen.has(String(task.id))) continue;
+      if (source.from || source.to) {
+        const day = task.deadline ? etDay(task.deadline) : null;
+        if (!day || (source.from && day < source.from) || (source.to && day > source.to)) continue;
+      }
+      seen.add(String(task.id));
+      all.push(task);
+    }
+  }
+  return all;
 }
 
 /* The day (ET) a person was given a task: added as a participant or made responsible. Events: { field, valueFrom, valueTo, createdDate }, ids comma-separated. */
@@ -228,7 +249,7 @@ async function calculate({ from, to }) {
         id: String(task.id), title: String(task.title || '').slice(0, 140), reason,
         deadline: task.deadline || null, closed: task.closedDate || null,
         hours: hours == null ? null : Math.round(hours * 10) / 10, comments: Number(task.commentsCount) || 0,
-        url: `${portal}/workgroups/group/${def.group}/tasks/task/view/${task.id}/`
+        url: `${portal}/workgroups/group/${task.groupId || def.group}/tasks/task/view/${task.id}/`
       });
       const mine = tasks.filter(task => String(task.responsibleId) === person.id || (def.participants && (task.accomplices || []).map(String).includes(person.id)));
       const starts = def.kind === 'daily' ? await grantStarts(mine, person.id, today, offFor) : new Map();
@@ -252,6 +273,7 @@ async function calculate({ from, to }) {
       'Credit goes to the responsible person on each Bitrix task. Roles are matched by Bitrix job title. Operations Associates are also credited for tasks where they are a participant.',
       'Daily Tasks Completed: a task created on a day the person is on approved leave (OOO Tracker) is not scored, and leave days do not count toward the 2-business-day window.',
       'Daily Tasks Completed: a task is judged against the later of 2 business days (1 for Exceptional) and its current deadline, whoever set it, so deadlines moved or set long by a manager do not count against the associate. The clock starts when the person was added as a participant or made responsible. "extended" counts the tasks the deadline kept inside the window.',
+      'Audit Tasks On Time: tasks in the Auditing project count up to Nov 26 2026 and tasks in the Automation project count from Nov 27 2026, each by the day its deadline falls, for the task\'s responsible person.',
       'Working days count Monday to Friday in ET, skipping US holidays.',
       'Not automated: whether work was accurate, "ahead of deadline" consistency, approved carry-over reasons, and deadline adjustments made for the stage or team a task is waiting on.'
     ]
