@@ -2614,6 +2614,8 @@ function vGuide(){
 function liveEscape(value){
   return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
+/* the two Assistant Operations Manager titles are shown without their "(Automations)" / "(Auditing)" tag; the full role is still used to group people and to match their KPI */
+function roleLabel(role){return String(role||'').replace(/^(Assistant Operations Manager) \((?:Automations|Auditing)\)$/i,'$1');}
 function liveNoData(message){
   return `<div class="card cp" style="text-align:center;padding:38px 20px"><div style="font-size:15px;font-weight:600">No Data</div>
     <div style="font-size:13px;color:var(--tx3);margin-top:5px">${message}</div></div>`;
@@ -2657,7 +2659,7 @@ function vLiveOverview(){
         return `<div class="tcard s-${st.s}" data-team="${liveEscape(t.n)}">
           <div class="tc-nm">${liveEscape(t.n)}</div><div class="tc-big">${st.label}</div>
           <div class="tc-sub">${st.ok} of ${st.m.length} people on target or better${st.c.nodata?` · ${st.c.nodata} not scored`:''}</div>
-          <div class="ppl">${st.m.map(p=>`<span class="pdot s-${p.s||'nodata'}" data-tip="${liveEscape(p.n)} — ${liveEscape(p.role)}: ${liveEscape(ST[p.s||'nodata'].l)}" data-hdr="${liveEscape(p.n)}">${liveEscape(p.i)}</span>`).join('')}</div>
+          <div class="ppl">${st.m.map(p=>`<span class="pdot s-${p.s||'nodata'}" data-tip="${liveEscape(p.n)} — ${liveEscape(roleLabel(p.role))}: ${liveEscape(ST[p.s||'nodata'].l)}" data-hdr="${liveEscape(p.n)}">${liveEscape(p.i)}</span>`).join('')}</div>
           <div class="tc-ft">${worst?`${ic(worst.s==='problem'?'warn':'clock',14,2)}<span><b>${liveEscape(worst.n)}</b> — ${worstKpi?liveEscape(worstKpi.kpi)+' ('+liveEscape(worstKpi.text)+')':'needs a look'}</span>`:st.scored?`${ic('check',14,2.2)}<span>Everyone on target. Nothing to action.</span>`:`${ic('info',14,2)}<span>Nothing scored yet.</span>`}</div></div>`;}).join('')}</div></div>
     <div class="sec"><div class="sh"><span class="st" style="color:var(--bad)">${ic('warn',17,2)} Deal with these first</span>
         <button class="slink" data-nav="attention">See all ${prob.length+att.length} ${ic('right',14,2.2)}</button></div>
@@ -2748,7 +2750,7 @@ function vLiveWarnings(){
   const rows=items.map(({p,f})=>`<div class="prow ${sevCls[f.sev]}" data-person="${p.id}" style="cursor:pointer">
     <div class="pav">${liveEscape(p.i)}</div><div class="pmain">
       <div class="pnm">${liveEscape(p.n)} <span class="badge ${sevCls[f.sev]}"><span class="d"></span>${liveEscape(f.sev)} · ${liveEscape(f.kind)}</span></div>
-      <div class="prole">${liveEscape(p.role)} · ${liveEscape(p.team)}</div>
+      <div class="prole">${liveEscape(roleLabel(p.role))} · ${liveEscape(p.team)}</div>
       <div class="pkpi"><b>${liveEscape(f.kpi)}</b> — ${f.html||liveEscape(f.text)}</div></div>
     <div class="pnum" style="display:flex;gap:4px;align-items:center">${f.recent.map(c=>`<span class="mcell s-${c.key}" style="width:22px;height:22px;font-size:10px" data-tip="${liveEscape(c.label)} — ${liveEscape(c.text||ST[c.key].l)}" data-hdr="${liveEscape(p.n)}">${glyph(c.key)}</span>`).join('')}</div></div>`).join('');
   return `<div class="page"><div class="ph"><h1 class="pt">${ic('bell',21,2)} Early Warnings</h1>
@@ -2928,7 +2930,7 @@ function vLiveBonus(){
     <div class="sec"><div class="sh"><span class="st">Month by month</span><span class="sn">Hover any square to see that month's rating</span></div>
       ${rows.length?`<div class="card" style="overflow-x:auto"><table class="mgrid"><thead><tr><th class="l">Person</th><th class="l">What they are measured on</th>${months.map(m=>`<th${m===sel?' style="color:var(--tx)"':''}>${liveEscape(label(m))}</th>`).join('')}<th>Run</th></tr></thead><tbody>
         ${rows.map(x=>`<tr class="${x.run>=3?'starrow':''}" data-person="${x.p.id}" style="cursor:pointer">
-          <td class="l"><div class="pnamecell"><div class="pav" style="width:32px;height:32px;font-size:11px">${liveEscape(x.p.i)}</div><div><div style="font-weight:620">${liveEscape(x.p.n)}</div><div style="font-size:12px;color:var(--tx3)">${liveEscape(x.p.role)}</div></div></div></td>
+          <td class="l"><div class="pnamecell"><div class="pav" style="width:32px;height:32px;font-size:11px">${liveEscape(x.p.i)}</div><div><div style="font-weight:620">${liveEscape(x.p.n)}</div><div style="font-size:12px;color:var(--tx3)">${liveEscape(roleLabel(x.p.role))}</div></div></div></td>
           <td class="l" style="font-size:12.5px;color:var(--tx2);max-width:230px">${liveEscape((x.p.scores||[]).map(s=>s.kpi).join(' · ')||'—')}</td>
           ${x.r.map((k,i)=>`<td><span class="mcell s-${k}" data-tip="${liveEscape(label(months[i]))} — ${liveEscape(ST[k].l)}" data-hdr="${liveEscape(x.p.n)}">${glyph(k)}</span></td>`).join('')}
           <td><b style="font-size:15px;${x.run>=3?'color:var(--acc)':''}">${x.run||'—'}</b></td></tr>`).join('')}</tbody></table></div>`
@@ -3056,12 +3058,12 @@ function vLiveReports(){
       ${sheetTable(['Team','Contractors','Problem','Needs Attention','On Target','Exceptional','No Data'],teamRows)}</div>
     <div class="card cp" style="margin-top:14px"><h2 style="font-size:17px;margin:0 0 8px">Needs action now</h2>
       ${top('problem',1).length?`<p style="font-size:13.5px;color:var(--tx2);margin:0 0 8px">${c.problem} contractor${c.problem===1?' is':'s are'} at Problem${c.problem>25?', so the first 25 by name are listed':''}.</p>
-      ${sheetTable(['Contractor','Role','KPI'],top('problem',25).map(p=>[link(p),liveEscape(p.role),kpiLine(p)]))}`:'<p style="font-size:13.5px;color:var(--tx2)">Nobody is at Problem.</p>'}
+      ${sheetTable(['Contractor','Role','KPI'],top('problem',25).map(p=>[link(p),liveEscape(roleLabel(p.role)),kpiLine(p)]))}`:'<p style="font-size:13.5px;color:var(--tx2)">Nobody is at Problem.</p>'}
       ${flags.length?`<p style="font-size:13.5px;color:var(--tx2);margin:14px 0 8px">${flags.length} High early warning${flags.length===1?'':'s'} (below target for several periods in a row)${flags.length>15?', first 15 shown':''}:</p>
       ${sheetTable(['Contractor','KPI','Why'],flags.slice(0,15).map(x=>[link(x.p),liveEscape(x.f.kpi),liveEscape(x.f.text)]))}`:''}</div>
     <div class="card cp" style="margin-top:14px"><h2 style="font-size:17px;margin:0 0 8px">Doing well</h2>
       ${top('exceptional',1).length?`<p style="font-size:13.5px;color:var(--tx2);margin:0 0 8px">${c.exceptional} contractor${c.exceptional===1?' is':'s are'} Exceptional in their latest full period:</p>
-      ${sheetTable(['Contractor','Role','KPI'],top('exceptional',40).map(p=>[link(p),liveEscape(p.role),kpiLine(p)]))}`:'<p style="font-size:13.5px;color:var(--tx2)">Nobody is Exceptional yet.</p>'}</div>
+      ${sheetTable(['Contractor','Role','KPI'],top('exceptional',40).map(p=>[link(p),liveEscape(roleLabel(p.role)),kpiLine(p)]))}`:'<p style="font-size:13.5px;color:var(--tx2)">Nobody is Exceptional yet.</p>'}</div>
     <div class="card cp" style="margin-top:14px"><h2 style="font-size:17px;margin:0 0 8px">Data gaps that limit the scores</h2>
       ${gaps.length?`<ul style="margin:0;padding-left:20px;font-size:13.5px;line-height:1.7;color:var(--tx2)">${gaps.map(g=>`<li>${liveEscape(g)}</li>`).join('')}</ul>`:'<p style="font-size:13.5px;color:var(--tx2)">Slow KPIs have not loaded yet.</p>'}</div>
     <div class="card cp" style="margin-top:14px"><h2 style="font-size:17px;margin:0 0 12px">CRM snapshot</h2>
@@ -4391,7 +4393,7 @@ function liveScoreRow(person,opts={}){
   const kpiText=list.length?list.map(x=>liveEscape(x.kpi)+': '+liveEscape(ST[x.key].l)+(x.sum?' · '+liveEscape(x.sum):'')+(x.key==='nodata'&&/\(/.test(x.text)?' '+liveEscape(x.text.replace(/^No Data\s*/,'')):'')).join(' · '):'No KPI result yet';
   return `<div class="prow s-${key}" data-person="${person.id}" style="cursor:pointer">
     <div class="pav">${liveEscape(person.i)}</div><div class="pmain">
-      <div class="pnm">${liveEscape(person.n)} ${bdg(key)}${cmChip(person)}</div><div class="prole">${liveEscape(person.role)} · ${liveEscape(person.team)}</div>
+      <div class="pnm">${liveEscape(person.n)} ${bdg(key)}${cmChip(person)}</div><div class="prole">${liveEscape(roleLabel(person.role))} · ${liveEscape(person.team)}</div>
       <div class="pkpi">${opts.detail?detailText(person):kpiText}</div></div>
     <div class="pnum"><span class="v">${liveEscape(ST[key].l)}</span><span class="t">${real.length?(opts.dated?'for the picked dates':'latest full period'):'not scored'}</span></div></div>`;
 }
@@ -4722,7 +4724,7 @@ function openLivePerson(id,keep){
       <p style="font-size:13.5px;color:var(--tx2)">Bitrix department IDs: ${liveEscape(person.departmentIds.join(', ')||'None')}</p></div></div>`;
   document.getElementById('dw').innerHTML=`<div class="dwh"><button class="tbtn dwx" id="dwx">${ic('x',17,2.2)}</button>
     <div style="display:flex;align-items:center;gap:13px"><div class="pav">${liveEscape(person.i)}</div><div><div style="font-size:19px;font-weight:680">${liveEscape(person.n)}</div>
-      <div style="font-size:13.5px;color:var(--tx2)">${liveEscape(person.role)} · ${liveEscape(person.team)}</div></div></div><div style="margin-top:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${bdg(key)}<span class="tag a" data-tip="Everything on this page covers this window only. Change it with the quarter picker at the top." data-hdr="Window">${liveEscape(winText())}${slowStillLoading()?' · still loading':''}</span></div></div>
+      <div style="font-size:13.5px;color:var(--tx2)">${liveEscape(roleLabel(person.role))} · ${liveEscape(person.team)}</div></div></div><div style="margin-top:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${bdg(key)}<span class="tag a" data-tip="Everything on this page covers this window only. Change it with the quarter picker at the top." data-hdr="Window">${liveEscape(winText())}${slowStillLoading()?' · still loading':''}</span></div></div>
     <div class="dwb">${headline}${commentsCard(person,scores)}${cards}</div>`;
   cmInit(person);
   document.getElementById('dw').classList.add('on');document.getElementById('scrim').classList.add('on');
@@ -4996,7 +4998,7 @@ function personPop(){
   return `<div style="padding:6px 6px 2px"><input class="searchin" id="popSearch" placeholder="Search name…" autocomplete="off"></div>
     <div class="pophd">${S.team==='All teams'?'Everyone':liveEscape(S.team)}</div>
     <div id="popList"><button class="popi ${S.person==='All people'?'on':''}" data-person2="All people">All people <span class="mt">${pool.length}</span></button>
-    ${pool.map(p=>`<button class="popi ${S.person===p.n?'on':''}" data-person2="${liveEscape(p.n)}">${liveEscape(p.n)} <span class="mt">${liveEscape(p.role)}</span></button>`).join('')}</div>`;
+    ${pool.map(p=>`<button class="popi ${S.person===p.n?'on':''}" data-person2="${liveEscape(p.n)}">${liveEscape(p.n)} <span class="mt">${liveEscape(roleLabel(p.role))}</span></button>`).join('')}</div>`;
 }
 function expPop(){
   return `<div class="pophd">Download this view</div>
