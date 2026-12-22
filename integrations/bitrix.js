@@ -136,7 +136,7 @@ async function getUsers() {
   return rows.map(user => ({
     id: String(user.ID),
     name: [user.NAME, user.SECOND_NAME && !String(user.NAME || '').toLowerCase().split(/\s+/).includes(String(user.SECOND_NAME).trim().toLowerCase()) ? user.SECOND_NAME : '', user.LAST_NAME].filter(Boolean).join(' ').trim(), /* a middle name already in the first-name field is not repeated */
-    title: user.WORK_POSITION || '',
+    title: config.effectiveTitle(user.ID, user.WORK_POSITION),
     departmentIds: Array.isArray(user.UF_DEPARTMENT) ? user.UF_DEPARTMENT.map(String) : [],
     active: user.ACTIVE === true || user.ACTIVE === 'true' || user.ACTIVE === 'Y'
   }));

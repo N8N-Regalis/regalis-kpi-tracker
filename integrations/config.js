@@ -17,7 +17,14 @@ const realToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Ne
 /* the day every KPI treats as "today": the real day, or the end of the window when that is earlier */
 const reportToday = () => { const { to } = current(); const today = realToday(); return to && to < today ? to : today; };
 
+/* Bitrix job titles that lost their "(Auditing)" / "(Automations)" suffix: a person whose title is exactly the plain
+   "Assistant Operations Manager" is read as the one below (confirmed by the user, 2026-12-22). If Bitrix is given a different title, Bitrix wins. */
+const PLAIN_ASST_OPS = 'assistant operations manager';
+const TITLE_BY_BITRIX_ID = { 113: 'Assistant Operations Manager (Auditing)', 11: 'Assistant Operations Manager (Automations)' }; /* Franz Barquilla, El-jay D. */
+const effectiveTitle = (id, title) => (String(title || '').trim().toLowerCase() === PLAIN_ASST_OPS && TITLE_BY_BITRIX_ID[Number(id)]) || title || '';
+
 module.exports = {
+  effectiveTitle,
   get COUNT_FROM() { return current().from; },
   get COUNT_TO() { return current().to; },
   DEFAULT_FROM, DEFAULT_TO, reportToday,

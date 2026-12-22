@@ -74,7 +74,7 @@ async function listAll(method, params, key) {
 
 async function getUsers() {
   const users = await listAll('user.get', { FILTER: { ACTIVE: true }, ORDER: { ID: 'ASC' } });
-  return users.map(user => ({ id: String(user.ID), name: [user.NAME, user.SECOND_NAME && user.SECOND_NAME !== user.NAME ? user.SECOND_NAME : '', user.LAST_NAME].filter(Boolean).join(' ').trim(), title: user.WORK_POSITION || '' }));
+  return users.map(user => ({ id: String(user.ID), name: [user.NAME, user.SECOND_NAME && user.SECOND_NAME !== user.NAME ? user.SECOND_NAME : '', user.LAST_NAME].filter(Boolean).join(' ').trim(), title: config.effectiveTitle(user.ID, user.WORK_POSITION) }));
 }
 
 async function fetchGroupTasks(def, group, ids, fromDay) {
